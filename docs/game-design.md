@@ -49,7 +49,7 @@ All screens are icon-based with no helper text. Numbers on screen are only the c
 
 **Slowness**: each form has a par time of 30 seconds of real time (the 8-hour day is 4 real minutes, so 1 game minute is 0.5 s). Every 10 s over par costs 1, up to 3 per form. Forms still in the tray at 17:00 cost more. The wall clock is the only cue.
 
-**Daily queue size:** forms = 3 + day, max 10. Rules: day 1 has 2; one new rule each day up to 10 (all 4 task types appear by day 4).
+**Daily queue size:** the day starts with 3 + day forms, max 10. The tray never runs dry **(decided)**: whenever 3 or fewer forms are left, 3 more arrive (no sticky notes on those), so every day ends with forms left over. Rules: day 1 has 2; one new rule each day up to 10 (all 4 task types appear by day 4).
 
 ## The numbers
 
@@ -61,20 +61,20 @@ Job security is a hidden whole number, 0 to 100.
 | Max | 100 |
 | Fired at | 0 or less |
 | Correct stamp | +2 |
-| Mistake | −5 |
+| Mistake | −6 **(decided)** |
 | Slow | −1 per 10 s over par, max −3 per form |
-| Unfinished at 17:00 | −3 per form |
-| Clean-day bonus (no mistakes, bends or unfinished) | +4 |
+| Unfinished at 17:00 | −2 per form, at most −9 a day (you always have 4–6 left, so in practice −8 or −9) |
+| Clean-day bonus (no mistakes and no bends; leftovers don't count) | +4 |
 | Bend (now) | +5 |
-| Audit when it lands | −15 (−7 on a happy day) |
+| Audit when it lands | −15, also on happy days **(decided)** |
 | Refuse a sticky | 0 happy, −2 normal, −4 grim |
 | Audit delay | random 1, 2 or 3 days per bend **(decided)** |
 | Envelope | shows in the in-tray whenever an audit is due tomorrow (straight after the bend if delay is 1) |
 
 **Recovery actions (proposed; the room said "both", see Question 2):**
 
-- **Recheck**: once per day, tap the out-tray to pull back the last stamped form and stamp it again. Fixing a mistake refunds it (+5) and costs 20 s of clock. Re-stamping a bend as RETURN cancels its audit but counts as a refusal.
-- **Own up**: tap the envelope to confess. The audit lands now at −7 instead of −15 tomorrow.
+- **Recheck**: once per day, tap the out-tray to pull back the last stamped form and stamp it again. Fixing a mistake refunds it (+6) and costs 20 s of clock. Re-stamping a bend as RETURN cancels its audit but counts as a refusal.
+- **Own up**: tap the envelope to confess. The audit lands now at −9 instead of −15 later **(decided)**. Bending then owning up nets −4, so bending still loses to refusing.
 
 **Boss mood (weighted random, decided; weights proposed):**
 
@@ -84,7 +84,7 @@ Job security is a hidden whole number, 0 to 100.
 | 4–7 | 15% | 55% | 30% |
 | 8+ | 10% | 45% | 45% |
 
-Stickies per day: happy 0, normal 1, grim 2 (max 1 on days 1–3). **Happy day = safer (decided):** no stickies, refusing is free, audits that land hit half (−7).
+Stickies per day: happy 0, normal 1, grim 2 (max 1 on days 1–3). **Happy day = safer (decided):** no stickies, refusing is free. Audits land in full **(decided)**.
 
 **Clue thresholds (4 stages each, staggered, decided; values proposed):** the plant reacts early and the lamp reacts late, so trouble shows in layers. Both update at the end of the day and instantly when an audit lands.
 
@@ -97,16 +97,17 @@ Stickies per day: happy 0, normal 1, grim 2 (max 1 on days 1–3). **Happy day =
 
 **Firing and bad reference (decided):** being fired sets one stored flag. The next job starts at **45** instead of 70. The 25-point gap is reference debt: each clean day pays back 9 (on top of the normal gains), so it is gone after **3 clean days**, and the flag clears. Each clean day crosses out part of the reference line; on the third it is replaced by a kinder line. A firing while the flag is on keeps the flag and resets the debt.
 
-**Sim check** (`tools/sim/numbers.js`, 4,000 runs per player type, 20 days):
+**Sim check** (Dex, build 5 numbers; `tools/sim/play.js` runs the real game code, 5,000 games of 20 days per player type; target "Most survive": average fired 15–30%):
 
-| Player | Fired by day 20 | Median day fired | With bad reference |
+| Player | Fired by day 20 | Median day first fired | Security on day 10 (low / middle / high) |
 |---|---|---|---|
-| Careful (5% mistakes, never bends) | 0% | survives | 0% |
-| Average (12% mistakes, bends 40%) | 99% | 14 | 13 |
-| Sloppy (22% mistakes, bends 80%) | 100% | 7 | 6 |
-| Careful but always bends | 40% | survives | 48% (day 14 at p10) |
+| Careful (4% mistakes, never bends) | 0% | survives | 88 / 95 / 96 |
+| Average (12% mistakes, bends 40%, owns up 30%) | 24% | 16 | 31 / 62 / 88 |
+| Sloppy (25% mistakes, bends 80%) | 100% | 6 | 7 / 27 / 47 |
+| Careful but always bends | 83% | 15 | 30 / 57 / 85 |
+| Always bends, always owns up | 0% | survives | 78 / 91 / 92 |
 
-First pass (audit −10, bend +5 now) let the always-bender survive 95% of the time, so bending paid; I raised the audit to −15. The mistake rate in the sim climbs with each new rule, so "average" gets fired around day two weeks in; real players learn, so expect longer runs.
+Leftovers are a flat cost of about 9 a day, and each point of it moves the average player's fired rate by about 11%. Reading speed matters as much: an average player who takes 3 s longer per form is fired 45% of the time. `tools/sim/dex-tuning.js` (slower phone players whose reading slows as the rulebook grows, no rechecks) fires its average player 83% of the time with these numbers; it would need a cap of about −4. Play-test timings decide which model is right.
 
 ## Content list
 

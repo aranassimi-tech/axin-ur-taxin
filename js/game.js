@@ -2,10 +2,10 @@
 (function (G) {
 const AX = G.AX = G.AX || {};
 // Tuning. Keep in sync with tools/sim/numbers.js (N) and docs/game-design.md.
-const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-6, slowPer:-1, slowCap:-3, unfinished:-3,
+const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-6, slowPer:-1, slowCap:-3, unfinished:-2, unfinishedCap:-9,
  dayBonus:4, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
  par:60, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, maxForms:10, refClean:3,
- refillAt:2, refillN:3};
+ refillAt:3, refillN:3};
 // Endless tray: when the queue drops to refillAt forms, refillN more arrive (no sticky notes). Dex tunes these.
 // Provisional (Director to confirm): mood weights happy/normal/grim, stickies per mood, clue thresholds.
 const MOODS = ['happy', 'normal', 'grim'];
@@ -231,10 +231,11 @@ L.endDay = function (S) {
   const rows = S.done.map(r => ({f:r.f, out:r.out, slow:r.slow, st:r.st, flag:r.flag}));
   left.forEach(f => rows.push({f, out:'unf', slow:0}));
   const mis = rows.filter(r => r.out == 'bad').length, bend = rows.filter(r => r.out == 'bend').length;
-  const clean = !mis && !bend && !left.length;
-  let d = left.length * N.unfinished, refPay = 0;
+  // Clean day = no mistakes and no bends; the tray never runs dry, so leftovers only cost points (capped per day).
+  const clean = !mis && !bend;
+  let d = Math.max(N.unfinishedCap, left.length * N.unfinished), refPay = 0;
   if (clean) { d += N.dayBonus; if (S.ref.on) { refPay = Math.min(N.refBack, S.ref.debt); d += refPay; S.ref.debt -= refPay; S.ref.clean++; if (S.ref.clean >= N.refClean || S.ref.debt <= 0) { S.ref.on = false; S.ref.cleared = true; } } }
-  S.ledger = {rows, clean, mis, bend, unf:left.length, sign:clean ? 'smile' : (mis || left.length) ? 'scowl' : 'neutral'};
+  S.ledger = {rows, clean, mis, bend, unf:left.length, sign:clean ? 'smile' : mis ? 'scowl' : 'neutral'};
   S.phase = 'ledger';
   L.add(S, d);
   S.clue = L.clues(S.sec);

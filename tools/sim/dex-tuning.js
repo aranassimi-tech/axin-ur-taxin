@@ -3,9 +3,10 @@
 // slowness = floor((time - par) / step) per form, capped; unfinished at 17:00; instant firing at 0).
 // Time is modelled in real seconds: the day lasts (dayEnd - dayStart) * msPerMin / 1000 = 240 s.
 // model = "dex" (default, phone-player models below) or "gus" (numbers.js's original player models, for comparison).
-const BASE = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-5, slowPer:-1, slowCap:-3, unfinished:-3,
- dayBonus:4, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:0.5, ownUp:-7,
- par:60, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, maxForms:10, refClean:3};
+// BASE mirrors N in js/game.js (build 5 + Dex's leftover cap). Endless tray: when the queue drops to refillAt, refillN more arrive.
+const BASE = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-6, slowPer:-1, slowCap:-3, unfinished:-2, unfinishedCap:-9,
+ dayBonus:4, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
+ par:60, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, maxForms:10, refClean:3, refillAt:3, refillN:3};
 const RUNS = +process.argv[2] || 4000;
 const N = Object.assign({}, BASE, JSON.parse(process.argv[3] || '{}'));
 if (N.refuse !== BASE.refuse) N.refuse = Object.assign({}, BASE.refuse, N.refuse);
@@ -48,7 +49,8 @@ function game(p, ref, cap = 20) {
     const bendP = p.stopAfterAudit != null && seenAudit ? p.stopAfterAudit : p.bend;
     // own up: envelope = audit due tomorrow; owning up lands it now at ownUp
     if (p.own) for (const a of audits) if (!a.landed && a.due == d + 1) { a.landed = 1; seenAudit = true; if (add(N.ownUp)) return {day: d, trace}; }
-    for (let i = 0; i < q.length; i++) {
+    for (let i = 0; ; i++) {
+      if (q.length - i <= N.refillAt) for (let k = 0; k < N.refillN; k++) q.push({sticky: false});
       let ft = lognorm(p.med + p.perRule * (rules - 2), p.sig); if (Math.random() < p.dis) ft += 15 + Math.random() * 30;
       t += p.gap; if (t + ft > DAY) { left = q.length - i; break; }
       t += ft;
@@ -61,7 +63,7 @@ function game(p, ref, cap = 20) {
       if (add(dd + slow * N.slowPer)) return {day: d, trace};
     }
     dayStats.push({d, left, mis, slowSum});
-    let dd = left * N.unfinished; const clean = !mis && !bends && !left;
+    let dd = Math.max(N.unfinishedCap, left * N.unfinished); const clean = !mis && !bends;
     if (clean) { dd += N.dayBonus; if (debt > 0) { const b = Math.min(N.refBack, debt); dd += b; debt -= b; if (++refClean >= N.refClean) debt = 0; } }
     if (add(dd)) return {day: d, trace};
     trace.push({s, clean, left});
