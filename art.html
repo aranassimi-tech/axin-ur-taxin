@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Axin' ur Taxin' - sprite sheet</title>
+<style>
+  body { margin: 0; background: #2b2230; color: #f2e0b8; font: 11px/1.2 monospace; }
+  h2 { margin: 10px 8px 4px; font-size: 13px; color: #f6cd6a; }
+  .grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px 8px; align-items: flex-end; }
+  .cell { background: #4a3a40; padding: 4px; border-radius: 4px; text-align: center; }
+  .cell.paper { background: #e9dcc0; color: #3b2418; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 3px; }
+</style></head>
+<body>
+<script src="js/art.js"></script>
+<script>
+  const A = AX.ART, S = 3;
+  const groups = [
+    ['Scene (2x)', ['desk_bg:morning', 'desk_bg:noon', 'desk_bg:afternoon', 'desk_bg:dusk', 'desk_bg:night', 'desk_bg:fired', 'scene']],
+    ['Door + boss', ['door_open', 'door_half', 'door_shut', 'boss_smile', 'boss_neutral', 'boss_scowl', 'newboss']],
+    ['Clues', ['plant_perky', 'plant_droopy', 'plant_limp', 'plant_crispy', 'lamp_steady', 'lamp_wobble:0', 'lamp_wobble:1', 'lamp_flicker:0', 'lamp_flicker:1', 'lamp_dim']],
+    ['Taxpayers', ['tp_tuck', 'tp_1', 'tp_2', 'tp_3', 'tp_4', 'tp_5', 'tp_6', 'tp_7']],
+    ['Desk', ['clock', 'calendar', 'intray_0', 'intray_1', 'intray_2', 'intray_3', 'outtray', 'envelope', 'letter', 'rulebook', 'ribbon', 'biscuits', 'mug', 'sticky', 'box']],
+    ['Paper', ['form', 'ledger', 'rulebook_open', 'idcard', 'receipt', 'refcard', 'strike', 'tally', 'flag', 'mark_approve', 'mark_return', 'stamp_approve', 'stamp_return']],
+    ['Icons', ['row_name', 'row_address', 'row_money', 'row_date', 'row_item', 'row_signature', 'ico_tick', 'ico_cross', 'ico_sticky', 'ico_clock', 'ico_drawer',
+      'rule_pets', 'rule_snacks', 'rule_car', 'rule_name', 'rule_address', 'rule_total', 'rule_late', 'rule_grace', 'rule_morale', 'rule_signature']],
+  ];
+  const PAPER = /^(row_|ico_|rule_|mark_|flag|strike|tally)/;
+  const P = A.POS;
+  function scene(ctx, tint) {
+    A.draw(ctx, 'desk_bg', 0, 0, { tint });
+    A.draw(ctx, 'door_half', P.door.x, P.door.y);
+    A.draw(ctx, 'clock', P.clock.x, P.clock.y, { time: 10 * 60 + 10 });
+    A.draw(ctx, 'calendar', P.calendar.x, P.calendar.y, { n: 3 });
+    A.draw(ctx, 'refcard', P.refcard.x, P.refcard.y);
+    A.draw(ctx, 'plant_perky', P.plant.x, P.plant.y);
+    A.draw(ctx, 'intray_2', P.intray.x, P.intray.y);
+    A.draw(ctx, 'envelope', P.intray.x + 10, P.intray.y + A.stackTop(2) - 10);
+    A.draw(ctx, 'outtray', P.outtray.x, P.outtray.y);
+    A.draw(ctx, 'rulebook', P.rulebook.x, P.rulebook.y);
+    A.draw(ctx, 'mug', P.mug.x, P.mug.y);
+    A.draw(ctx, 'biscuits', P.biscuits.x, P.biscuits.y);
+    A.draw(ctx, 'lamp_steady', P.lamp.x, P.lamp.y);
+  }
+  groups.forEach(([title, list]) => {
+    const h = document.createElement('h2'); h.textContent = title; document.body.appendChild(h);
+    const g = document.createElement('div'); g.className = 'grid'; document.body.appendChild(g);
+    list.forEach(key => {
+      const [name, arg] = key.split(':');
+      const isScene = name === 'desk_bg' || name === 'scene';
+      const sc = isScene ? 2 : S;
+      const sz = isScene ? { w: 180, h: 320 } : A.size(name);
+      const cell = document.createElement('div'); cell.className = 'cell' + (PAPER.test(name) ? ' paper' : '');
+      const c = document.createElement('canvas'); c.width = sz.w * sc; c.height = sz.h * sc;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.scale(sc, sc);
+      if (name === 'scene') scene(ctx, 'noon');
+      else A.draw(ctx, name, 0, 0, name === 'desk_bg' ? { tint: arg } : name === 'calendar' ? { n: 12 } : name === 'clock' ? { time: 9 * 60 + 45 } : name === 'tally' ? { n: 5 } : { frame: +arg || 0 });
+      cell.appendChild(c);
+      const l = document.createElement('div'); l.textContent = key.replace(':', ' '); cell.appendChild(l);
+      g.appendChild(cell);
+    });
+  });
+  // safety: unknown names draw nothing
+  A.draw(document.createElement('canvas').getContext('2d'), 'nope', 0, 0);
+</script>
+</body></html>
