@@ -69,7 +69,7 @@
     lamp_steady: [32, 48], lamp_wobble: [32, 48], lamp_flicker: [32, 48], lamp_dim: [32, 48],
     clock: [20, 20], calendar: [20, 24],
     intray_0: [36, 30], intray_1: [36, 30], intray_2: [36, 30], intray_3: [36, 30], outtray: [36, 30],
-    envelope: [16, 11], letter: [16, 14],
+    envelope: [16, 11], envelope_lean: [18, 13], letter: [16, 14],
     rulebook: [20, 26], rulebook_open: [120, 80], ribbon: [6, 22],
     form: [120, 150], idcard: [48, 30], receipt: [30, 44],
     row_name: [10, 10], row_address: [10, 10], row_money: [10, 10], row_date: [10, 10], row_item: [10, 10], row_signature: [10, 10],
@@ -236,9 +236,11 @@
     // knob
     p(34, 80, C.O, 6, 6); p(35, 81, C.brass, 4, 4); p(35, 81, C.brass2, 2, 1); p(36, 87, C.O, 2, 4); p(37, 88, C.brass, 1, 2);
   }
-  art.door_open = p => door(p, 'open');
-  art.door_half = p => door(p, 'half');
-  art.door_shut = p => door(p, 'shut');
+  // hung hinge-right, so the knob and blind cord sit on the left, in view of the zoomed desk crop
+  const mirror = p => (x, y, c, w, h) => p(48 - x - (w || 1), y, c, w, h);
+  art.door_open = p => door(mirror(p), 'open');
+  art.door_half = p => door(mirror(p), 'half');
+  art.door_shut = p => door(mirror(p), 'shut');
 
   // ================= portraits (32x32) =================
   function bust(p, o) {
@@ -609,6 +611,23 @@
     p(0, 0, C.O, 16, 11); p(1, 1, C.P1, 14, 9); p(1, 9, C.P2, 14, 1);
     p.line(1, 1, 7, 6, C.P3); p.line(14, 1, 8, 6, C.P3);
     p(6, 5, C.O, 4, 4); p(7, 6, C.R1, 2, 2); p(7, 6, C.R0);
+  };
+  // the audit envelope propped against the in-tray's front: sheared 2px so the top leans back onto the tray,
+  // seal side out, a thin shadow on the tray to its left and a contact shadow on the desk (18x13; rows 0..11 paper, row 12 shadow)
+  art.envelope_lean = p => {
+    const off = y => 2 - (y >> 2), sh = 'rgba(59,36,24,0.35)';
+    for (let y = 1; y < 9; y++) p(off(y) - 1, y, sh);                 // shade on the tray front behind the left edge
+    p(1, 12, sh, 16, 1);                                                // contact shadow on the desk
+    for (let y = 0; y < 12; y++) {
+      const x = off(y);
+      if (y === 0 || y === 11) { p(x, y, C.O, 16, 1); continue; }
+      p(x, y, C.O); p(x + 15, y, C.O);
+      p(x + 1, y, y === 1 ? C.P0 : y === 10 ? C.P2 : C.P1, 14, 1);
+    }
+    // flap V, following the lean
+    [[1, 1], [2, 2], [3, 3], [4, 5], [5, 6], [6, 7]].forEach(([y, u]) => { p(off(y) + u, y, C.P3); p(off(y) + 15 - u, y, C.P3); });
+    // wax seal
+    p(off(4) + 6, 4, C.O, 4, 4); p(off(4) + 7, 5, C.R1, 2, 2); p(off(4) + 7, 5, C.R0);
   };
   art.letter = p => {
     p(2, 0, C.O, 12, 7); p(3, 1, C.P0, 10, 6); p(4, 2, C.P3, 8, 1); p(4, 4, C.P3, 6, 1);
