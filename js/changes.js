@@ -2,6 +2,21 @@
 // pushed), newest first. Start each line with Added, Fixed, Changed or Removed. Keep lines short.
 window.AX = window.AX || {};
 window.AX.CHANGES = [
+  { b: 5, d: '2026-12-20', items: [
+    'Changed: the in-tray never runs dry; there are always more forms than time',
+    'Added: a new office wall at every new job',
+    'Added: the plant and the lamp go into your box when you are fired',
+    'Changed: Crumbsworth is now a bakery, not a person',
+    'Changed: owning up costs more, and mistakes cost a little more',
+    'Changed: happy-boss days bring no sticky notes, but audits land in full',
+    'Fixed: owning up when it gets you fired froze the next job',
+    'Fixed: the ID card covered the name and address on the form',
+    'Fixed: the rulebook tab on the form was hard to reach',
+    'Fixed: the number 5 was hard to read',
+    'Fixed: a stamp in the last second before five was lost',
+    'Fixed: props looked too bright at night and on the fired screen',
+    'Changed: the wobbly lamp stays lit, so it reads differently from the flickering one'
+  ] },
   { b: 4, d: '2026-12-20', items: [
     'Added First playable: a day at the desk stamping forms APPROVE or RETURN',
     'Added a rulebook that grows by one rule a day, ten in all',

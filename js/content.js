@@ -20,8 +20,8 @@ window.AX.CONTENT = {
   taxpayers: [
     { id: 'tuck', name: 'Mr. Fennimore Tuck', face: 'tuck', kinds: ['expense'],
       flavour: 'Small, round, tweed flat cap, grey tufts, very cross. Still claims his pigeon. "What do you meaaan!"' },
-    { id: 'crumb', name: 'Dot Crumbsworth', face: '1', kinds: ['expense', 'sum'],
-      flavour: 'Baker. Flour on her cheeks, pink headscarf, big smile. Deducts "morale buns" every week.' },
+    { id: 'crumb', name: 'Crumbsworth Bakery', face: '1', kinds: ['expense', 'sum'],
+      flavour: 'A bakery, not a person. Pink awning, bread-loaf sign. Deducts "morale buns" every week.' },
     { id: 'vance', name: 'Vance Oduya', face: '2', kinds: ['expense', 'deadline'],
       flavour: 'Driving instructor. Tall, neat moustache, mirrored shades. Owns four cars, for reasons.' },
     { id: 'pip', name: 'Pip Lindqvist', face: '3', kinds: ['address', 'deadline'],

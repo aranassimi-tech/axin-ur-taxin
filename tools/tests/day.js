@@ -34,6 +34,8 @@ const URL = process.env.URL || 'http://localhost:8766/';
     else await pg.click('.stamp.a');
     await pg.waitForTimeout(900);
   }
+  // endless tray: the day ends at 17:00, so run the clock out
+  if ((await S()).phase == 'work') await pg.evaluate(() => { __ax.S.clock = 1019.5; });
   await pg.waitForTimeout(600);
   for (let i = 0; i < 4 && await pg.$('.tour'); i++) { await shot('07_endtour_' + i); await pg.click('.tour'); await pg.waitForTimeout(300); }
   await shot('08_ledger');

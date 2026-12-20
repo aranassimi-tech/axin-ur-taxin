@@ -44,13 +44,13 @@ function ico(n, k, o) {
 const LAY = {door:[.81, .52], clock:[.5, .13], calendar:[.17, .30], refcard:[.42, .5], plant:[.12, .75], lamp:[.88, .75], intray:[.31, .83], outtray:[.69, .83], rulebook:[.5, .95], mug:[.88, .94], biscuits:[.13, .94], box:[.5, .82]};
 const LV = q => q == 0 ? 0 : q <= 2 ? 1 : q <= 5 ? 2 : 3;
 function objs() {
-  const o = [], add = (id, n) => { const s = sz(n), P = POS && POS[id], a = LAY[id];
+  const o = [], add = (id, n) => { const s = sz(n), P = POS && (POS[n] || POS[id]), a = LAY[id];
     o.push(P ? {id, n, x:P.x, y:P.y, w:s.w, h:s.h} : {id, n, x:Math.round(a[0] * W - s.w / 2), y:Math.round(a[1] * H - s.h), w:s.w, h:s.h}); };
   if (!S) return o;
   const d = ({happy:'door_open', normal:'door_half', grim:'door_shut'})[S.mood] || 'door_half';
   add('door', d); add('clock', 'clock'); add('calendar', 'calendar');
   if (S.ref.on || S.ref.cleared) add('refcard', 'refcard');
-  if (S.phase == 'fired') { add('box', 'box'); return o; }
+  if (S.phase == 'fired') { add('box', AX.ART && AX.ART.SIZES && AX.ART.SIZES.box_packed ? 'box_packed' : 'box'); return o; }
   add('plant', 'plant_' + S.clue.plant); add('lamp', 'lamp_' + S.clue.lamp);
   const lv = LV(S.queue.length + (S.cur ? 1 : 0));
   add('intray', 'intray_' + lv);
@@ -78,11 +78,11 @@ function fbDesk(t) {
 function render(now) {
   cx.clearRect(0, 0, W, H);
   const t = tint();
-  if (hasArt()) { draw(cx, 'desk_bg', 0, 0, {w:W, h:BH, tint:t}); if (BH < H) cx.drawImage(cv, 0, BH - 1, W, 1, 0, BH, W, H - BH); } else fbDesk(t);
+  if (hasArt()) { draw(cx, 'desk_bg', 0, 0, {w:W, h:BH, tint:t, wall:(S && S.runs || 1) - 1}); if (BH < H) cx.drawImage(cv, 0, BH - 1, W, 1, 0, BH, W, H - BH); } else fbDesk(t);
   if (!S) return;
   const fr = Math.floor(now / 220) % 2, art = hasArt();
   for (const o of objs()) {
-    draw(cx, o.n, o.x, o.y, {frame:fr, time:S.clock, n:S.day});
+    draw(cx, o.n, o.x, o.y, {frame:fr, time:S.clock, n:S.day, tint:t});
     if (!art && o.id == 'clock') hands(o);
     if (!art && o.id == 'calendar') { cx.fillStyle = '#2b1d10'; cx.font = 'bold 9px "Pixelify Sans",monospace'; cx.textAlign = 'center'; cx.fillText(String(S.day), o.x + o.w / 2, o.y + o.h - 6); cx.textAlign = 'left'; }
   }
@@ -104,10 +104,11 @@ function pt(e) { const r = app.getBoundingClientRect(), k = r.width / 390; retur
 // ---------- overlays ----------
 function clearOv(keep) { [...ov.children].forEach(c => { if (!keep || !keep.includes(c)) c.remove(); }); }
 function modal(el, close) {
-  const d = $('', 'dim'); d.appendChild(el); ov.appendChild(d); ui.modal = d;
+  noBubble(); const d = $('', 'dim'); d.appendChild(el); ov.appendChild(d); ui.modal = d;
   d.onclick = e => { if (e.target == d && close !== false) { closeModal(); close && close(); } };
   return d;
 }
+function noBubble() { if (ui.bubble) { ui.bubble.remove(); ui.bubble = null; } }
 function closeModal() { if (ui.modal) ui.modal.remove(); ui.modal = null; }
 function bubble(text, x, y, ms) {
   if (ui.bubble) ui.bubble.remove();
@@ -185,7 +186,7 @@ function rulebook(page, done, isNew) {
     el.querySelector('.nx').onclick = e => { e.stopPropagation(); p = (p + 1) % ids.length; paint(); };
   };
   paint();
-  const prev = ui.modal; if (prev) prev.style.display = 'none';
+  noBubble(); const prev = ui.modal; if (prev) prev.style.display = 'none';
   const d = $('', 'dim'); d.appendChild(el); ov.appendChild(d);
   const close = () => { d.remove(); if (prev) prev.style.display = ''; done && done(); };
   if (done) { d.onclick = e => { if (!e.target.closest('.nav')) close(); }; ui.modal = d; }
@@ -199,7 +200,7 @@ function openCard() {
   if (ui.card) ui.card.remove();
   ui.flag = null;
   const u = U(), el = $('', 'card out');
-  el.innerHTML = `<div class="grab">&#9660;</div><div class="hd"><span class="pt"></span><span class="kd"></span></div><div class="rows"></div>
+  el.innerHTML = `<div class="grab">&#9660;</div><div class="hd"><span class="pt"></span><span class="kd"></span></div><div class="rows"></div><div class="clipw"></div>
     <button class="tab"></button><div class="stamps"><button class="stamp a" data-s="A"><span class="si"></span>${esc(u.approve)}</button><button class="stamp r off" data-s="R"><span class="si"></span>${esc(u.ret)}</button></div>`;
   el.querySelector('.pt').appendChild(ico('tp_' + f.face, 1.5));
   el.querySelector('.kd').appendChild(icoFit(f.kind == 'address' ? 'idcard' : f.kind == 'sum' ? 'receipt' : f.kind == 'deadline' ? 'calendar' : 'letter', 48, 48));
@@ -213,7 +214,7 @@ function openCard() {
     d.onclick = () => { ui.flag = ui.flag === i ? null : i; rs.querySelectorAll('.row').forEach((x, j) => x.classList.toggle('fl', j === ui.flag)); el.querySelector('.stamp.r').classList.toggle('off', ui.flag == null); };
     rs.appendChild(d);
   });
-  if (f.idc) { const c = $(`<b>${esc(f.idc.name)}</b>${esc(f.idc.address)}`, 'clip'); c.insertBefore(icoFit('idcard', 60, 40), c.firstChild); el.appendChild(c); }
+  if (f.idc) { const c = $(`<b>${esc(f.idc.name)}</b>${esc(f.idc.address)}`, 'clip'); c.insertBefore(icoFit('idcard', 60, 40), c.firstChild); el.querySelector('.clipw').appendChild(c); }
   if (f.sticky) {
     const s = $(esc(f.sticky.split(' ').slice(0, 4).join(' ') + '...'), 'sticky');
     s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); s.textContent = b ? f.sticky : f.sticky.split(' ').slice(0, 4).join(' ') + '...'; };
@@ -238,11 +239,11 @@ function doStamp(st) {
   const el = ui.card; if (!el || el.dataset.busy || ui.tour) return;
   if (st == 'R' && ui.flag == null) { const r = el.querySelector('.rows'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); return; }
   el.dataset.busy = 1;
+  G.stamp(S, st, st == 'R' ? ui.flag : null); G.save(S);
   const m = $(esc(st == 'A' ? U().approve : U().ret), 'mark ' + (st == 'A' ? 'a' : 'r')); el.appendChild(m);
   requestAnimationFrame(() => m.classList.add('on'));
   setTimeout(() => {
-    G.stamp(S, st, st == 'R' ? ui.flag : null); G.save(S);
-    ui.card = null; el.classList.add('gone'); setTimeout(() => el.remove(), 380);
+    if (ui.card == el) ui.card = null; el.classList.add('gone'); setTimeout(() => el.remove(), 380);
     after();
   }, 420);
 }
@@ -362,6 +363,7 @@ function target(t) {
   const map = {tray:'intray'};
   return sceneRect(map[t] || t);
 }
+const DOMT = ['card', 'row', 'stamps', 'sticky', 'ledger', 'letter'];
 function tour(id) {
   if (!S || S.tours[id] || ui.tour) return;
   const T = (C().tours || []).find(x => x.id == id); S.tours[id] = 1; G.save(S);
@@ -372,13 +374,18 @@ function tour(id) {
   const show = () => {
     let r = null;
     while (i < T.steps.length) { r = target(T.steps[i].target); if (r) break; i++; }
+    const tg = T.steps[i] && T.steps[i].target, desk = !DOMT.includes(tg) && !(tg == 'rulebook' && ui.card);
+    if (ui.modal) ui.modal.style.visibility = desk && i < T.steps.length ? 'hidden' : '';
     if (i >= T.steps.length) { el.remove(); ui.tour = null; return; }
     setTimeout(() => {
       r = target(T.steps[i].target) || r;
       const p = 6; spot.style.cssText = `left:${r.x - p}px;top:${r.y - p}px;width:${r.w + p * 2}px;height:${r.h + p * 2}px`;
       hand.style.left = Math.min(340, r.x + r.w * .6) + 'px'; hand.style.top = (r.y + r.h * .6) + 'px';
-      cap.textContent = T.steps[i].text;
-      const below = r.y + r.h < 560; cap.style.top = below ? Math.min(720, r.y + r.h + 54) + 'px' : ''; cap.style.bottom = below ? '' : Math.max(20, 800 - r.y + 16) + 'px';
+      cap.textContent = T.steps[i].text; cap.style.top = cap.style.bottom = '';
+      const ch = cap.offsetHeight, bt = r.y + r.h + 54;
+      if (r.y + r.h < 560 || bt + ch <= 790) cap.style.top = Math.min(790 - ch, bt) + 'px';
+      else if (r.y - 16 - ch >= 10) cap.style.bottom = (800 - r.y + 16) + 'px';
+      else cap.style.top = Math.max(10, r.y + 10) + 'px';
     }, ui.card && !ui.card.classList.contains('in') ? 300 : 0);
   };
   el.onclick = e => { e.stopPropagation(); i++; show(); };
@@ -397,7 +404,7 @@ cv.addEventListener('click', e => {
   if (o.id == 'biscuits') return bubble(pick(C().biscuits), 30, o.y * SC - 60);
   if (o.id == 'rulebook') return rulebook();
   if (S.phase != 'work' || ui.card) return;
-  if (o.id == 'envelope') { const l = G.ownUp(S); G.save(S); if (l) letter(l); if (S.fired) setTimeout(fired, 600); return; }
+  if (o.id == 'envelope') { const l = G.ownUp(S); G.save(S); if (l) letter(l, S.fired ? fired : null); else if (S.fired) fired(); return; }
   if (o.id == 'intray') { if (G.open(S)) openCard(); return; }
   if (o.id == 'outtray') { if (G.recheck(S)) { G.save(S); openCard(); } return; }
 });
@@ -406,7 +413,7 @@ cv.addEventListener('click', e => {
 let last = performance.now(), saveT = 0, envSeen = false;
 function loop(now) {
   const dt = Math.min(200, now - last); last = now;
-  if (S && !ui.title && !ui.paused && !ui.tour && S.phase == 'work' && !(ui.modal && !ui.modal.dataset.book)) {
+  if (S && !ui.title && !ui.paused && !ui.tour && S.phase == 'work' && !(ui.modal && !ui.modal.dataset.book) && !(ui.card && ui.card.dataset.busy)) {
     G.tick(S, dt);
     if (S.phase == 'ledger') { closeCard(false); ledger(); G.save(S); }
     else if ((saveT += dt) > 3000) { saveT = 0; G.save(S); }

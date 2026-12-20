@@ -79,7 +79,7 @@
     rule_total: [16, 16], rule_late: [16, 16], rule_grace: [16, 16], rule_morale: [16, 16], rule_signature: [16, 16],
     ledger: [120, 150],
     ico_tick: [10, 10], ico_cross: [10, 10], ico_sticky: [10, 10], ico_clock: [10, 10], ico_drawer: [10, 10],
-    box: [56, 40], refcard: [64, 40], strike: [40, 6], tally: [16, 14],
+    box: [56, 40], box_packed: [56, 60], refcard: [64, 40], strike: [40, 6], tally: [16, 14],
     tp_tuck: [32, 32], tp_1: [32, 32], tp_2: [32, 32], tp_3: [32, 32], tp_4: [32, 32], tp_5: [32, 32], tp_6: [32, 32], tp_7: [32, 32],
   };
   // Stretchable sprites honour opts.w / opts.h: form, ledger, rulebook_open, sticky, refcard, flag, strike (w only).
@@ -101,6 +101,7 @@
     biscuits: { x: 54, y: 190 },    // 22x16, in front of the trays
     lamp: { x: 146, y: 152 },       // 32x48
     box: { x: 62, y: 162 },         // 56x40 (fired)
+    box_packed: { x: 62, y: 142 },  // 56x60, same footprint as box: its bottom 40 rows are the box
     clockCentre: { x: 111, y: 32 },
   };
   const STACK_ROWS = [0, 4, 10, 18];
@@ -117,6 +118,29 @@
     fired: { b: ['#7e8084', '#8e9094', '#9c9ea2'], rain: 1, city: '#64666c', veil: 'rgba(80,84,96,0.4)' },
   };
   const GX = 14, GY = 26, GW = 78, GH = 80;
+
+  // Office walls, one per job. Desk stays mustard in all of them.
+  // b wall, top cornice [dark, mid, light], pat + pc/pc2 wallpaper, rail [cap, rail, shadow], pan/pl/ph panelling, style of panelling.
+  const WALLS = [
+    { b: C.W1, top: [C.W3, C.W2, C.W0], pat: 'stripe', pc: '#e2cc9c', rail: [C.W0, C.B0, C.B2], pan: '#b98a5a', pl: '#a87848', ph: '#c89a68', style: 'frame' },      // 0 cream stripes, oak frames
+    { b: '#b4c49c', top: ['#7e9070', '#98aa86', '#c8d6b0'], pat: 'diamond', pc: '#a2b48a', pc2: '#c4d2ac', rail: ['#f4eedc', '#e0d8bc', '#a8a088'], pan: '#ebe4cc', pl: '#cbc2a2', ph: '#fbf6e6', style: 'bead' }, // 1 sage, cream beadboard
+    { b: '#d6aca4', top: ['#a0706c', '#bc8c86', '#e6c4bc'], pat: 'sprig', pc: '#b8807c', pc2: '#8fa878', rail: ['#ecd0c8', '#8a5a40', '#5a3624'], pan: '#7a4c34', pl: '#5e3826', ph: '#946048', style: 'frame' }, // 2 dusty rose, walnut
+    { b: '#a9bccb', top: ['#6e8296', '#8a9eb2', '#c4d2de'], pat: 'grid', pc: '#9aaebe', rail: ['#d0dce6', '#5a6a7a', '#3e4a58'], pan: '#e4e0d0', pl: '#b4ae98', ph: '#f6f2e6', style: 'tile' },  // 3 ministry blue, cream tiles
+  ];
+  function drawWall(p, w) {
+    p(0, 0, w.b, 180, 176);
+    if (w.pat === 'stripe') for (let x = 6; x < 180; x += 12) p(x, 4, w.pc, 2, 133);
+    else if (w.pat === 'diamond') for (let y = 10, r = 0; y < 134; y += 10, r++) for (let x = (r & 1) ? 11 : 5; x < 180; x += 12) { p(x, y - 1, w.pc); p(x - 1, y, w.pc, 3, 1); p(x, y + 1, w.pc); p(x, y, w.pc2); }
+    else if (w.pat === 'sprig') for (let y = 12, r = 0; y < 132; y += 14, r++) for (let x = (r & 1) ? 13 : 4; x < 180; x += 18) { p(x, y, w.pc, 2, 2); p(x - 1, y + 2, w.pc2, 1, 2); p(x + 2, y + 2, w.pc2, 1, 1); p(x + 1, y + 2, w.pc2, 1, 3); }
+    else if (w.pat === 'grid') { for (let y = 12; y < 136; y += 12) p(0, y, w.pc, 180, 1); for (let x = 6; x < 180; x += 12) for (let y = 5; y < 136; y += 2) p(x, y, w.pc); }
+    p(0, 0, w.top[0], 180, 3); p(0, 3, w.top[1], 180, 1); p(0, 4, w.top[2], 180, 1);
+    // dado rail + panelling
+    p(0, 136, w.rail[0], 180, 1); p(0, 137, w.rail[1], 180, 2); p(0, 139, w.rail[2], 180, 1);
+    p(0, 140, w.pan, 180, 36);
+    if (w.style === 'frame') for (let x = 4; x < 180; x += 30) { p(x, 144, w.pl, 24, 1); p(x, 144, w.pl, 1, 32); p(x + 1, 145, w.ph, 23, 1); p(x + 23, 145, w.pl, 1, 31); }
+    else if (w.style === 'bead') for (let x = 3; x < 180; x += 7) { p(x, 140, w.pl, 1, 36); p(x + 1, 140, w.ph, 1, 36); }
+    else if (w.style === 'tile') { for (let y = 140; y < 176; y += 7) { p(0, y, w.pl, 180, 1); p(0, y + 1, w.ph, 180, 1); } for (let y = 140, r = 0; y < 176; y += 7, r++) for (let x = (r & 1) ? 4 : 0; x < 180; x += 8) p(x, y, w.pl, 1, 7); }
+  }
 
   function drawSky(p, t) {
     const s = SKY[t] || SKY.noon;
@@ -142,14 +166,9 @@
 
   art.desk_bg = function (p, o, ctx, ox, oy) {
     const t = SKY[o.tint] ? o.tint : 'noon';
-    // wall
-    p(0, 0, C.W1, 180, 176);
-    for (let x = 6; x < 180; x += 12) p(x, 4, '#e2cc9c', 2, 133);
-    p(0, 0, C.W3, 180, 3); p(0, 3, C.W2, 180, 1); p(0, 4, C.W0, 180, 1);
-    // dado rail + wood panelling
-    p(0, 136, C.W0, 180, 1); p(0, 137, C.B0, 180, 2); p(0, 139, C.B2, 180, 1);
-    p(0, 140, '#b98a5a', 180, 36);
-    for (let x = 4; x < 180; x += 30) { p(x, 144, '#a87848', 24, 1); p(x, 144, '#a87848', 1, 32); p(x + 1, 145, '#c89a68', 23, 1); p(x + 23, 145, '#a87848', 1, 31); }
+    // wall: a different office for each job (opts.wall, modulo WALLS)
+    const wl = WALLS[(((o.wall | 0) % WALLS.length) + WALLS.length) % WALLS.length];
+    drawWall(p, wl);
     // window: frame, sill
     p(10, 22, C.O, 86, 86); p(11, 23, C.P1, 84, 84); p(12, 24, C.P0, 82, 1); p(12, 105, C.P2, 82, 1);
     p(GX - 1, GY - 1, C.P3, GW + 2, GH + 2);
@@ -331,15 +350,30 @@
     p(5, 28, '#4a5430'); p(25, 27, '#4a5430'); p(8, 30, '#4a5430');
   };
 
-  // 1 Dot Crumbsworth, baker: flour on her cheeks, pink headscarf, big smile
+  // 1 Crumbsworth Bakery: just a bakery. Shop-front badge: pink striped awning, sign, a loaf in the window.
   art.tp_1 = p => {
-    const sc = '#e87a9a', sc2 = '#c0587a';
-    bust(p, { skin: '#9a6440', top: '#f7f0dc', brow: '#3a2418', brows: 'up', eyes: 'happy', mouth: 'grin', blush: 1 });
-    p(8, 3, C.O, 16, 8); p(9, 4, sc, 14, 5); p(7, 8, C.O, 3, 6); p(22, 8, C.O, 3, 6); p(8, 8, sc, 2, 5); p(22, 8, sc, 2, 5);
-    p(9, 9, '#3a2418', 14, 1); p(10, 5, '#fff', 2, 1); p(15, 6, '#fff', 2, 1); p(19, 4, '#fff', 2, 1); p(12, 8, sc2, 9, 1);
-    p(23, 2, C.O, 5, 5); p(24, 3, sc, 3, 3); p(25, 4, sc2); // knot
-    p(10, 17, C.P0, 2, 1); p(11, 18, C.P0); p(20, 17, C.P0, 2, 1); // flour
-    p(6, 26, sc, 2, 6); p(24, 26, sc, 2, 6); p(8, 28, sc, 16, 4); p(13, 29, sc2, 6, 1); // apron
+    const pk = '#e87a9a', pk2 = '#c0587a', crust = '#e0a860', crust0 = '#f2c47a', crust2 = '#b8803a';
+    // chimney with a wisp of oven steam
+    p(23, 0, C.O, 5, 5); p(24, 1, C.T1, 3, 4); p(24, 1, C.T0, 3, 1);
+    p(20, 0, '#fffaf0'); p(19, 1, '#fffaf0'); p(20, 2, '#fffaf0');
+    // shop body
+    p(1, 4, C.O, 30, 28); p(2, 12, C.P1, 28, 19); p(2, 12, C.P0, 28, 1);
+    // awning: pink + cream stripes, scalloped hem
+    p(0, 3, C.O, 32, 1); p(0, 4, C.O, 1, 8); p(31, 4, C.O, 1, 8);
+    for (let i = 0; i < 10; i++) { const c = i & 1 ? C.P0 : pk, x = 1 + i * 3; p(x, 4, c, 3, 7); p(x, 10, i & 1 ? C.P2 : pk2, 3, 1); p(x, 11, c, 3, 1); p(x + 1, 12, c); p(x, 12, C.O); p(x + 2, 12, C.O); p(x + 1, 13, C.O); }
+    p(1, 4, '#fff', 30, 1); for (let i = 0; i < 10; i += 2) p(1 + i * 3, 4, '#f4a8bc', 3, 1);
+    // sign board with pretend lettering
+    p(6, 14, C.O, 20, 5); p(7, 15, pk2, 18, 3); p(7, 15, pk, 18, 1);
+    [9, 12, 14, 17, 19, 22].forEach((x, k) => p(x, 16, C.P0, k & 1 ? 1 : 2, 1));
+    // window with the loaf
+    p(4, 19, C.O, 24, 11); p(5, 20, '#fbe9b0', 22, 9); p(6, 21, '#ffffff', 1, 3); p(7, 21, '#ffffff', 1, 1);
+    p(9, 22, C.O, 14, 6); p(8, 23, C.O, 16, 4);
+    p(10, 23, crust, 12, 4); p(9, 24, crust, 14, 2); p(10, 23, crust0, 11, 1);
+    [[12, 24], [13, 23], [16, 24], [17, 23], [20, 24], [21, 23]].forEach(([x, y]) => p(x, y, crust2));
+    p(9, 26, crust2, 14, 1);
+    p(5, 28, pk2, 22, 1); // shelf
+    // kick plate
+    p(2, 30, pk2, 28, 1);
   };
 
   // 2 Vance Oduya, driving instructor: tall, neat moustache, mirrored shades
@@ -469,9 +503,25 @@
   };
 
   // ================= lamp (32x48) =================
+  // light cone: cone 1 = even checker, n = sparse; skew leans it with a tipped shade; band = broken rows (flicker).
+  // o.light: draw only the lit pixels (cone + bulb) so a tinted scene can lay the light back on top untinted.
+  function lampCone(p, o) {
+    if (!o.cone) return;
+    const sk = o.skew || 0, c = o.coneC || '#fff3a0';
+    for (let y = 20; y < 44; y++) {
+      if (o.band && ((y - 20) % 5) >= 3) continue;
+      const hw = 4 + Math.floor((y - 20) * .5), cx = 16 + Math.round((y - 20) * sk);
+      for (let x = cx - hw; x < cx + hw; x++) {
+        if (x < 0 || x > 31) continue;
+        if (o.light && (y >= 42 || (x >= 15 && x <= 17))) continue; // keep stem + base under the veil
+        if (((x + y) & 1) === 0 && (o.cone === 1 || (x + y * 3) % o.cone === 0)) p(x, y, c);
+      }
+    }
+  }
+  function lampBulb(p, o) { p(13, 16, o.bulb, 6, 2); if (o.glow) p(14, 16, '#ffffff', 2, 1); if (o.sparks) o.sparks(p); }
   function lamp(p, o) {
-    // light cone
-    if (o.cone) { for (let y = 20; y < 44; y++) { const hw = 4 + Math.floor((y - 20) * .5); for (let x = 16 - hw; x < 16 + hw; x++) if (((x + y) & 1) === 0 && ((x + y * 3) % o.cone === 0 || o.cone === 1)) p(x, y, '#fff3a0'); } }
+    if (o.light) { lampCone(p, o); lampBulb(p, o); return; }
+    lampCone(p, o);
     // base + stem
     p(7, 42, C.O, 18, 6); p(8, 43, '#2b2a3a', 16, 4); p(8, 43, '#4a4a5e', 16, 1); p(9, 44, C.brass, 14, 1);
     const tilt = o.tilt || 0;
@@ -488,26 +538,27 @@
     [[10, 4, 4], [8, 5, 3], [6, 6, 2], [6, 7, 2], [5, 8, 1], [5, 9, 1]].forEach(([x, y, w]) => { for (let i = 0; i < w; i++) col(x + i, y, sh0); });
     for (let x = 3; x < 29; x++) col(x, 13, sh2);
     // bulb
-    const by = 16 + ty(16);
-    p(12, by, C.O, 8, 3); p(13, by, o.bulb, 6, 2);
-    if (o.glow) p(14, by, '#ffffff', 2, 1);
+    p(12, 16, C.O, 8, 3); lampBulb(p, o);
     p(15, 3 + ty(15), C.O, 2, 2); // finial
     if (o.web) { p(3, 15, '#e8e4dc'); p(4, 16, '#e8e4dc'); p(5, 17, '#e8e4dc'); p(3, 17, '#e8e4dc', 1, 1); p(4, 18, '#e8e4dc'); p(2, 16, '#e8e4dc'); }
+    if (o.after) o.after(p);
   }
-  art.lamp_steady = p => lamp(p, { bulb: '#fff6c8', glow: 1, cone: 1 });
-  art.lamp_wobble = (p, o) => {
-    const f = (o.frame | 0) & 1, t = f ? 0.6 : -0.6;
-    lamp(p, { bulb: '#ffe680', glow: 1, cone: 3, tilt: t });
-    // wobble ticks beside the shade
-    const x = f ? 0 : 30; p(x, 6, C.grey2, 1, 2); p(x + (f ? 1 : -1) * 0, 10, C.grey2, 1, 2);
-    p(f ? 30 : 0, 44, C.grey2, 2, 1);
+  // each lamp state as options, so the same look can be drawn whole or as light only
+  const LAMP = {
+    lamp_steady: () => ({ bulb: '#fff6c8', glow: 1, cone: 1 }),
+    // wobble: fully lit, even cone that swings with the tipped shade ("tilting but lit")
+    lamp_wobble: o => {
+      const f = (o.frame | 0) & 1, t = f ? 0.6 : -0.6;
+      return { bulb: '#fff6c8', glow: 1, cone: 1, tilt: t, skew: t * 0.4,
+        after: p => { const x = f ? 0 : 30; p(x, 6, C.grey2, 1, 2); p(x, 10, C.grey2, 1, 2); p(f ? 30 : 0, 44, C.grey2, 2, 1); } };
+    },
+    // flicker: frame 0 a thin, broken cone with sparks; frame 1 dead bulb, no cone ("blinking")
+    lamp_flicker: o => ((o.frame | 0) & 1)
+      ? { bulb: '#8a8070', sparks: p => { p(23, 18, C.S1); p(24, 19, C.S1); p(23, 20, C.S1); p(24, 21, C.S1); p(8, 18, C.S1); p(7, 19, C.S1); p(8, 20, C.S1); } }
+      : { bulb: '#fff6c8', glow: 1, cone: 3, band: 1, sparks: p => { p(9, 19, '#fff3a0'); p(22, 19, '#fff3a0'); p(8, 21, '#fff3a0'); p(23, 21, '#fff3a0'); } },
+    lamp_dim: () => ({ bulb: '#b87838', shade: '#3a6a50', shade0: '#4f8064', web: 1, sparks: p => { p(14, 19, '#c89850', 4, 1); p(15, 20, '#c89850', 2, 1); } }),
   };
-  art.lamp_flicker = (p, o) => {
-    const f = (o.frame | 0) & 1;
-    if (!f) { lamp(p, { bulb: '#fff6c8', glow: 1, cone: 3 }); p(9, 19, '#fff3a0'); p(22, 19, '#fff3a0'); p(8, 21, '#fff3a0'); p(23, 21, '#fff3a0'); }
-    else { lamp(p, { bulb: '#8a8070' }); p(23, 18, C.S1); p(24, 19, C.S1); p(23, 20, C.S1); p(24, 21, C.S1); p(8, 18, C.S1); p(7, 19, C.S1); p(8, 20, C.S1); }
-  };
-  art.lamp_dim = p => { lamp(p, { bulb: '#b87838', shade: '#3a6a50', shade0: '#4f8064', web: 1 }); p(14, 19, '#c89850', 4, 1); p(15, 20, '#c89850', 2, 1); };
+  Object.keys(LAMP).forEach(n => { art[n] = (p, o) => lamp(p, LAMP[n](o || {})); });
 
   // ================= wall clock + calendar =================
   art.clock = (p, o) => {
@@ -731,10 +782,12 @@
   art.ico_drawer = p => { p(0, 1, C.O, 10, 8); p(1, 2, C.M2, 8, 6); p(1, 2, C.M1, 8, 1); p(3, 4, C.O, 4, 2); p(4, 4, C.brass, 2, 1); p(0, 9, C.M3, 10, 1); };
 
   // ================= fired + reference =================
-  art.box = p => {
-    // back flaps
+  const boxBack = p => {
     p(2, 2, C.O, 22, 11); p(3, 3, C.kraft2, 20, 9); p(32, 2, C.O, 22, 11); p(33, 3, C.kraft2, 20, 9);
     p(3, 3, C.kraft, 20, 1); p(33, 3, C.kraft, 20, 1);
+  };
+  art.box = p => { boxBack(p); boxFront(p); };
+  function boxFront(p) {
     p(2, 12, C.kraft3, 52, 2);
     // front
     p(0, 12, C.O, 56, 28); p(1, 13, C.kraft, 54, 26); p(1, 13, '#dcae72', 54, 1); p(1, 38, C.kraft2, 54, 1);
@@ -743,6 +796,18 @@
     p(6, 24, C.kraft2, 10, 1); p(6, 27, C.kraft2, 7, 1); // scrawl
     // front flaps hanging open
     p(0, 12, C.O, 2, 10); p(54, 12, C.O, 2, 10);
+  }
+  // the fired box with the crispy plant and the dim lamp packed in, peeking over the top (56x60; box sits in the bottom 40)
+  art.box_packed = (p, o, ctx, ox, oy) => {
+    const at = (dx, dy) => pen(ctx, ox + dx, oy + dy);
+    const q = at(0, 20);
+    // back flaps
+    boxBack(q);
+    // lamp tipped over to the right, shade sticking out; plant on the left
+    lamp(at(23, 6), Object.assign(LAMP.lamp_dim({}), { tilt: 1.4 }));
+    art.plant_crispy(at(5, 3), {});
+    boxFront(q);
+    p(26, 36, C.kraft3, 4, 1); // shadow of the lamp neck on the front
   };
   art.refcard = (p, o) => {
     const w = o.w || 64, h = o.h || 40;
@@ -762,10 +827,41 @@
     if (n >= 5) p.line(0, 11, 15, 2, C.R1, 2);
   };
 
+  // ================= tint: the room's veil laid on a prop's own pixels =================
+  // Draw the sprite to a scratch canvas, fill the desk_bg veil with source-atop (only where the sprite has pixels),
+  // then lay any lamp light back on top untinted, and blit. Nothing outside the sprite is touched.
+  const M = 2; // margin for soft shadows that sit 1px outside the box
+  let OFF = null;
+  function scratch(w, h) {
+    if (!OFF) {
+      try { OFF = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : (typeof document !== 'undefined' && document.createElement ? document.createElement('canvas') : null); } catch (e) { OFF = null; }
+      if (!OFF) return null;
+    }
+    if (OFF.width < w) OFF.width = w;
+    if (OFF.height < h) OFF.height = h;
+    return OFF;
+  }
+  function drawTinted(ctx, name, fn, ox, oy, opts, veil) {
+    if (typeof ctx.drawImage !== 'function') return false;
+    const s = SIZES[name], w = (STRETCH[name] && opts.w) || s[0], h = (STRETCH[name] && opts.h) || s[1];
+    const W = Math.ceil(w) + M * 2, H = Math.ceil(h) + M * 2;
+    const oc = scratch(W, H), g = oc && oc.getContext && oc.getContext('2d');
+    if (!g) return false;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, oc.width, oc.height);
+    fn(pen(g, M, M), opts, g, M, M);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = veil; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+    if (LAMP[name]) lamp(pen(g, M, M), Object.assign(LAMP[name](opts), { light: 1 })); // a lit bulb still shines at night
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(oc, 0, 0, W, H, ox - M, oy - M, W, H);
+    return true;
+  }
+
   // ================= public API =================
   const NAMES = Object.keys(SIZES);
   AX.ART = {
-    PAL, SIZES: Object.fromEntries(NAMES.map(n => [n, { w: SIZES[n][0], h: SIZES[n][1] }])), POS, STACK_ROWS,
+    PAL, WALLS: WALLS.length, SIZES: Object.fromEntries(NAMES.map(n => [n, { w: SIZES[n][0], h: SIZES[n][1] }])), POS, STACK_ROWS,
     names: NAMES.slice(),
     size(name) { const s = SIZES[name]; return s ? { w: s[0], h: s[1] } : { w: 0, h: 0 }; },
     // y of the top sheet in an intray of the given level (relative to the tray's top-left)
@@ -774,8 +870,13 @@
       const fn = art[name]; if (!fn || !ctx) return;
       opts = opts || {};
       const ox = Math.round(x || 0), oy = Math.round(y || 0);
-      try { ctx.save(); fn(pen(ctx, ox, oy), opts, ctx, ox, oy); } catch (e) { /* never throw from art */ } finally { ctx.restore(); }
+      try {
+        ctx.save();
+        const veil = name !== 'desk_bg' && opts.tint && SKY[opts.tint] && SKY[opts.tint].veil;
+        if (!(veil && drawTinted(ctx, name, fn, ox, oy, opts, veil))) fn(pen(ctx, ox, oy), opts, ctx, ox, oy);
+      } catch (e) { /* never throw from art */ } finally { ctx.restore(); }
     },
+    veil(tint) { return (SKY[tint] && SKY[tint].veil) || null; },
     shade,
   };
 })();

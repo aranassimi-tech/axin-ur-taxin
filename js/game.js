@@ -2,9 +2,11 @@
 (function (G) {
 const AX = G.AX = G.AX || {};
 // Tuning. Keep in sync with tools/sim/numbers.js (N) and docs/game-design.md.
-const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-5, slowPer:-1, slowCap:-3, unfinished:-3,
- dayBonus:4, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:0.5, ownUp:-7,
- par:60, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, maxForms:10, refClean:3};
+const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-6, slowPer:-1, slowCap:-3, unfinished:-3,
+ dayBonus:4, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
+ par:60, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, maxForms:10, refClean:3,
+ refillAt:2, refillN:3};
+// Endless tray: when the queue drops to refillAt forms, refillN more arrive (no sticky notes). Dex tunes these.
 // Provisional (Director to confirm): mood weights happy/normal/grim, stickies per mood, clue thresholds.
 const MOODS = ['happy', 'normal', 'grim'];
 const MOOD_W = d => d <= 3 ? [20, 70, 10] : d <= 7 ? [15, 55, 30] : [10, 45, 45];
@@ -161,7 +163,17 @@ L.land = function (S, a, own) {
 L.startWork = S => { if (S.phase == 'morning') S.phase = 'work'; };
 
 // ---------- the desk ----------
+L.refill = function (S) {
+  if (S.phase != 'work' && S.phase != 'morning') return;
+  if (S.queue.length > N.refillAt) return;
+  const kinds = L.kindsFor(S.rules);
+  for (let i = 0; i < N.refillN; i++) {
+    const kind = pick(kinds), br = L.canBreak(kind, S.rules);
+    S.queue.push(L.mkForm(S, kind, br.length && Math.random() < N.badP ? pick(br) : null));
+  }
+};
 L.open = function (S) {
+  if (S.phase == 'work') L.refill(S);
   if (S.phase != 'work' || S.cur || !S.queue.length) return S.cur;
   S.cur = S.queue.shift(); if (S.cur.open == null) S.cur.open = S.clock;
   return S.cur;
@@ -185,7 +197,7 @@ L.stamp = function (S, st, flag) {
   }
   S.cur = null; S.done.push(r);
   r.d = L.add(S, d);
-  if (!S.fired && !S.queue.length) L.endDay(S);
+  L.refill(S);
   return r;
 };
 L.canRecheck = S => S.phase == 'work' && !S.rechecked && S.done.length > 0 && !(() => { const r = S.done[S.done.length - 1], a = r.audit && S.audits.find(x => x.id == r.audit); return a && a.landed; })();
