@@ -2,7 +2,8 @@
 // One scene at exactly 3x: 130 x 267 scene px fills 390 x 800 (the last scene row is cropped by 1 screen px).
 // Rule of the layout: the wall owns y 0..103, the desk top owns y 104..249, and no two props share pixels,
 // so no prop ever hides another or steals its tap. Props stand in three rows on a deep desk top:
-//   back  (feet at y 148): lamp, rulebook, biscuits (happy days), mug, plant
+//   back  (feet at y 148): lamp, clipboard checklist, adding machine, mug, plant
+//   happy days only: a biscuit tin in the free corner in front of the plant, above the pencil cup (feet at y 168)
 //   middle(feet at y 194): audit files (in-tray), envelope in front of it, done files (out-tray), pencil cup
 //   front (feet at y 248): leather blotter with the ledger lying on it and the APPROVE and RETURN stamps standing on it
 // Needs js/art.js (reuses its palette, sky, walls and sprites).
@@ -37,9 +38,10 @@
     door: { x: 85, y: 16, w: 48, h: 88 },        // door_* is 48x140; clipped at the desk edge (y 104); 3 px of hinge frame run off the right
     refcard: { x: 8, y: 82, w: 44, h: 21 },      // bad reference, pinned on the panelling under the window
     lamp: { x: 2, y: 101, w: 32, h: 48 },
-    rulebook: { x: 38, y: 122, w: 20, h: 26 },
-    biscuits: { x: 62, y: 132, w: 22, h: 16 },
-    mug: { x: 88, y: 136, w: 14, h: 12 },
+    clipboard: { x: 37, y: 122, w: 18, h: 26 },
+    adder: { x: 59, y: 124, w: 22, h: 24 },
+    mug: { x: 87, y: 136, w: 14, h: 12 },
+    biscuits: { x: 106, y: 152, w: 22, h: 16 },
     plant: { x: 106, y: 108, w: 24, h: 40 },
     intray: { x: 4, y: 154, w: 48, h: 40 },
     envelope: { x: 30, y: 195, w: 18, h: 13 },
@@ -239,8 +241,8 @@
     } else {
       // back row
       foot(p, L.lamp, 20, 8);
-      if (st.mood === 'happy') { foot(p, L.biscuits); D('biscuits', L.biscuits); }
-      foot(p, L.rulebook); D('rulebook', L.rulebook);
+      foot(p, L.clipboard, 16); D('clipboard', L.clipboard);
+      foot(p, { x: L.adder.x + 1, y: L.adder.y, w: 20, h: L.adder.h }); D('adder', L.adder);
       foot(p, L.mug, 12); D('mug', L.mug);
       foot(p, { x: L.plant.x + 3, y: L.plant.y, w: 18, h: L.plant.h }); D('plant_' + st.plant, L.plant);
       // middle row
@@ -248,6 +250,7 @@
       if (st.envelope) D('envelope_lean', L.envelope);
       foot(p, L.outtray); files(pen(ctx, L.outtray.x, L.outtray.y), L.outtray.w, L.outtray.h, st.out, 1);
       foot(p, L.pens, 14); pens(pen(ctx, L.pens.x, L.pens.y));
+      if (st.mood === 'happy') { foot(p, L.biscuits, 20); D('biscuits', L.biscuits); }
       // front row
       foot(p, L.blotter, 124, 3); blotter(pen(ctx, L.blotter.x, L.blotter.y), L.blotter);
       ledger(pen(ctx, L.ledger.x, L.ledger.y));
@@ -274,7 +277,7 @@
     add('clock', L.clock); add('calendar', L.calendar);
     if (st.ref) add('refcard', L.refcard);
     if (st.fired) { add('box', L.box); return z; }
-    add('lamp', { x: L.lamp.x, y: DESK + 1, w: L.lamp.w, h: L.lamp.y + L.lamp.h - DESK - 1 }); add('rulebook', L.rulebook);
+    add('lamp', { x: L.lamp.x, y: DESK + 1, w: L.lamp.w, h: L.lamp.y + L.lamp.h - DESK - 1 }); add('clipboard', L.clipboard); add('adder', L.adder);
     if (st.mood === 'happy') add('biscuits', L.biscuits);
     add('mug', { x: L.mug.x - 1, y: L.mug.y - 4, w: 16, h: 16 });
     add('plant', L.plant);

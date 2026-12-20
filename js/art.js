@@ -74,7 +74,7 @@
     form: [120, 150], idcard: [48, 30], receipt: [30, 44],
     row_name: [10, 10], row_address: [10, 10], row_money: [10, 10], row_date: [10, 10], row_item: [10, 10], row_signature: [10, 10],
     stamp_approve: [24, 28], stamp_return: [24, 28], mark_approve: [40, 20], mark_return: [40, 20],
-    flag: [28, 16], sticky: [28, 28], biscuits: [22, 16], mug: [14, 12],
+    flag: [28, 16], sticky: [28, 28], biscuits: [22, 16], mug: [14, 12], clipboard: [18, 26], adder: [22, 24],
     rule_pets: [16, 16], rule_snacks: [16, 16], rule_car: [16, 16], rule_name: [16, 16], rule_address: [16, 16],
     rule_total: [16, 16], rule_late: [16, 16], rule_grace: [16, 16], rule_morale: [16, 16], rule_signature: [16, 16],
     ledger: [120, 150],
@@ -740,6 +740,37 @@
     p(0, 4, C.O, 22, 12); p(1, 5, C.U1, 20, 10); p(1, 5, C.brass, 20, 2); p(1, 5, C.brass2, 20, 1);
     for (let x = 3; x < 21; x += 5) p(x, 7, C.U2, 2, 8);
     p(1, 10, C.R1, 20, 1); p(1, 13, C.R1, 20, 1); p(1, 14, C.U2, 20, 1);
+  };
+  // clipboard checklist (18x26), standing on the back row: brown board, silver clip, a sheet with 5 tick-box lines
+  art.clipboard = p => {
+    p(0, 1, C.O, 18, 25); p(1, 2, C.B1, 16, 23); p(1, 2, C.B0, 16, 1); p(1, 2, C.B0, 1, 22); p(16, 3, C.B2, 1, 22); p(1, 24, C.B2, 16, 1);
+    p(2, 3, C.O, 14, 22); p(3, 4, C.P0, 12, 20); p(14, 4, C.P2, 1, 20); p(3, 23, C.P2, 12, 1);       // the sheet
+    for (let i = 0; i < 5; i++) {
+      const y = 5 + i * 4, done = i < 2;
+      p(4, y, C.ink, 3, 3); p(5, y + 1, C.P0, 1, 1);                                                // tick box
+      if (done) { p(4, y, C.N2, 3, 3); p(5, y + 1, C.N0); } // ticked: a green box
+      p(9, y + 1, C.grey2, [5, 4, 5, 3, 4][i], 1);                                                   // the line
+    }
+    p(5, 0, C.O, 8, 5); p(6, 1, '#e8e4dc', 6, 3); p(6, 3, C.grey, 6, 1); p(8, 1, C.O, 2, 1); p(11, 1, C.grey, 1, 2); // silver clip
+  };
+  // paper-roll adding machine (22x24): cream body, keypad, red total key, side crank, a curl of paper tape off the roll
+  art.adder = p => {
+    // paper roll on its arm at the back, tape rising and curling over towards the front
+    p(5, 6, C.O, 12, 5); p(6, 7, C.P0, 10, 3); p(6, 9, C.P2, 10, 1); p(10, 7, C.P2, 2, 1); p(5, 7, C.grey2, 1, 3); p(16, 7, C.grey2, 1, 3);
+    p(7, 0, C.O, 5, 8); p(8, 1, C.P0, 3, 7); p(10, 1, C.P2, 1, 7);                                   // tape going up
+    p(11, 0, C.O, 6, 1); p(12, 1, C.P1, 4, 1); p(16, 1, C.O, 2, 4); p(16, 2, C.P1, 1, 2); p(13, 2, C.O, 3, 1); p(13, 3, C.P2, 3, 1); p(13, 4, C.O, 4, 1); // the curl
+    p(8, 3, C.ink, 2, 1); p(8, 5, C.ink, 1, 1); p(9, 6, C.R1, 1, 1);                                 // printed figures, one in red
+    // body
+    p(1, 10, C.O, 20, 13); p(2, 11, C.W0, 18, 11); p(2, 11, C.P0, 18, 1); p(19, 12, C.W2, 1, 10); p(2, 20, C.W2, 18, 1); p(2, 21, C.W3, 18, 1);
+    p(3, 11, C.O, 16, 1); p(4, 11, C.grey2, 14, 1);                                                  // tape slot
+    // keypad: 3 rows of 4, then the red total key
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const x = 3 + k * 3, y = 13 + r * 2 + (r ? r - 1 : 0) * 0; p(x, y, C.O, 2, 2); p(x, y, C.P1, 2, 1); }
+    p(15, 13, C.O, 3, 6); p(15, 13, C.R0, 3, 1); p(15, 14, C.R1, 3, 4);
+    p(3, 19, C.O, 11, 1); p(4, 19, C.grey, 9, 1);                                                    // space bar
+    // crank on the right side
+    p(20, 13, C.O, 2, 3); p(20, 14, C.grey, 1, 1); p(21, 9, C.O, 1, 6); p(20, 8, C.O, 2, 2); p(20, 8, C.R1, 1, 1);
+    // feet
+    p(2, 23, C.O, 4, 1); p(16, 23, C.O, 4, 1);
   };
   art.mug = p => {
     p(9, 3, C.O, 5, 7); p(10, 4, '#4aa8a0', 3, 5); p(10, 5, C.O, 2, 3); // handle

@@ -45,7 +45,7 @@
   checks.forEach(k => { if (q.has(k)) $(k).checked = q.get(k) === '1'; });
   const state = (frame) => ({ tint: $('tint').value, wall: +$('wall').value, mood: $('mood').value, plant: $('plant').value, lamp: $('lamp').value,
     files: +$('files').value, out: +$('out').value, envelope: $('envelope').checked, ref: $('ref').checked, frame, time: q.has('time') ? +q.get('time') : ({ morning: 560, noon: 730, afternoon: 900, dusk: 1000, night: 1260, fired: 900 }[$('tint').value]), day: q.has('day') ? +q.get('day') : 3 });
-  const COL = { door: '#ff5ab4', clock: '#5af0ff', calendar: '#5af0ff', refcard: '#ffe25a', lamp: '#ffa53c', plant: '#7aff6a', rulebook: '#6aa0ff', biscuits: '#ffe25a', mug: '#c8c8c8',
+  const COL = { door: '#ff5ab4', clock: '#5af0ff', calendar: '#5af0ff', refcard: '#ffe25a', lamp: '#ffa53c', plant: '#7aff6a', clipboard: '#6aa0ff', adder: '#ff9ad8', biscuits: '#ffe25a', mug: '#c8c8c8',
     intray: '#ff6a5a', envelope: '#ffffff', outtray: '#b48cff', ledger: '#5affb4', approve: '#5aff5a', return: '#ff5a5a', box: '#ffe25a' };
   function zonesDraw(st) {
     zg.clearRect(0, 0, zc.width, zc.height); if (!$('zon').checked) return;
