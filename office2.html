@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Axin' ur Taxin' - office 2 preview</title>
+<style>
+  html, body { margin: 0; background: #1b130b; color: #f2e0b8; font: 13px/1.3 monospace; }
+  #frame { position: relative; width: 390px; height: 800px; overflow: hidden; background: #3b2a1a; }
+  #scene { position: absolute; left: 0; top: 0; width: 390px; height: 801px; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #zones { position: absolute; left: 0; top: 0; width: 390px; height: 801px; pointer-events: none; }
+  #pz { position: absolute; left: 8px; top: 8px; width: 44px; height: 44px; border-radius: 8px; background: rgba(43,29,16,.55); color: #f6ecd2; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+  #hit { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: rgba(43,29,16,.8); padding: 4px 8px; border-radius: 6px; display: none; }
+  #ctl { width: 390px; padding: 8px; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+  select, button, label { font: inherit; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <canvas id="scene" width="130" height="267"></canvas>
+  <canvas id="zones" width="390" height="801"></canvas>
+  <div id="pz">&#10074;&#10074;</div>
+  <div id="hit"></div>
+</div>
+<div id="ctl">
+  <span>tint</span><select id="tint"><option>morning</option><option selected>noon</option><option>afternoon</option><option>dusk</option><option>night</option><option>fired</option></select>
+  <span>wall</span><select id="wall"><option value="0">0 cream stripes</option><option value="1">1 sage beadboard</option><option value="2">2 dusty rose</option><option value="3">3 ministry blue</option></select>
+  <span>boss</span><select id="mood"><option>happy</option><option selected>normal</option><option>grim</option></select>
+  <span>plant</span><select id="plant"><option>perky</option><option>droopy</option><option>limp</option><option>crispy</option></select>
+  <span>lamp</span><select id="lamp"><option>steady</option><option>wobble</option><option>flicker</option><option>dim</option></select>
+  <span>files</span><select id="files"><option>0</option><option>1</option><option selected>2</option><option>3</option></select>
+  <span>done</span><select id="out"><option>0</option><option selected>1</option><option>2</option><option>3</option></select>
+  <span>extras</span><span><label><input type="checkbox" id="envelope"> envelope</label> <label><input type="checkbox" id="ref"> reference</label></span>
+  <span>debug</span><label><input type="checkbox" id="zon"> tap zones (z)</label>
+</div>
+<script src="js/art.js"></script>
+<script src="js/office2.js"></script>
+<script>
+(function () {
+  const O = AX.OFFICE2, cv = document.getElementById('scene'), g = cv.getContext('2d'), zc = document.getElementById('zones'), zg = zc.getContext('2d');
+  const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+  const ids = ['tint', 'wall', 'mood', 'plant', 'lamp', 'files', 'out'], checks = ['envelope', 'ref', 'zon'];
+  ids.forEach(k => { if (q.has(k)) $(k).value = q.get(k); });
+  checks.forEach(k => { if (q.has(k)) $(k).checked = q.get(k) === '1'; });
+  const state = (frame) => ({ tint: $('tint').value, wall: +$('wall').value, mood: $('mood').value, plant: $('plant').value, lamp: $('lamp').value,
+    files: +$('files').value, out: +$('out').value, envelope: $('envelope').checked, ref: $('ref').checked, frame, time: q.has('time') ? +q.get('time') : ({ morning: 560, noon: 730, afternoon: 900, dusk: 1000, night: 1260, fired: 900 }[$('tint').value]), day: q.has('day') ? +q.get('day') : 3 });
+  const COL = { door: '#ff5ab4', clock: '#5af0ff', calendar: '#5af0ff', refcard: '#ffe25a', lamp: '#ffa53c', plant: '#7aff6a', rulebook: '#6aa0ff', biscuits: '#ffe25a', mug: '#c8c8c8',
+    intray: '#ff6a5a', envelope: '#ffffff', outtray: '#b48cff', ledger: '#5affb4', approve: '#5aff5a', return: '#ff5a5a', box: '#ffe25a' };
+  function zonesDraw(st) {
+    zg.clearRect(0, 0, zc.width, zc.height); if (!$('zon').checked) return;
+    zg.font = 'bold 11px monospace'; zg.textBaseline = 'top';
+    O.zones(st).forEach(r => {
+      const x = r.x * 3, y = r.y * 3, w = r.w * 3, h = r.h * 3, c = COL[r.id] || '#fff';
+      zg.fillStyle = c + '30'; zg.fillRect(x, y, w, h);
+      zg.strokeStyle = c; zg.lineWidth = 2; zg.setLineDash([6, 3]); zg.strokeRect(x + 1, y + 1, w - 2, h - 2); zg.setLineDash([]);
+      const t1 = r.id, t2 = w + 'x' + h, tw = Math.max(zg.measureText(t1).width, zg.measureText(t2).width) + 6;
+      zg.fillStyle = 'rgba(0,0,0,.72)'; zg.fillRect(x + 3, y + 3, tw, 27); zg.fillStyle = c; zg.fillText(t1, x + 6, y + 5); zg.fillStyle = '#fff'; zg.fillText(t2, x + 6, y + 17);
+    });
+  }
+  let fr = 0;
+  function render() { const st = state(fr); g.clearRect(0, 0, cv.width, cv.height); O.draw(g, st); zonesDraw(st); }
+  ids.concat(checks).forEach(k => $(k).addEventListener('change', render));
+  addEventListener('keydown', e => { if (e.key === 'z') { $('zon').checked = !$('zon').checked; render(); } });
+  // tap anywhere on the scene: show which zone it hits and its size on screen
+  $('frame').addEventListener('click', e => {
+    const b = $('frame').getBoundingClientRect(), z = O.zoneAt(state(fr), (e.clientX - b.left) / 3, (e.clientY - b.top) / 3), h = $('hit');
+    h.textContent = z ? `${z.id}  ${z.w * 3}x${z.h * 3}` : '(desk)'; h.style.display = 'block';
+  });
+  if (!q.has('still')) setInterval(() => { fr = (fr + 1) & 1; render(); }, 220);
+  render();
+  window.__o2 = { render, state };
+})();
+</script>
+</body>
+</html>

@@ -897,5 +897,8 @@
     },
     veil(tint) { return (SKY[tint] && SKY[tint].veil) || null; },
     shade,
+    // read-only looks for other scenes (js/office2.js): sky colours per tint, wall palette per job
+    sky(tint) { return SKY[tint] || SKY.noon; },
+    wallDef(i) { return WALLS[(((i | 0) % WALLS.length) + WALLS.length) % WALLS.length]; },
   };
 })();
