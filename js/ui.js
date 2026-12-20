@@ -1,9 +1,8 @@
 // Axin' ur Taxin' screens, input and main loop. Theo (Programmer).
+// Rework: job board -> office (Mira's AX.OFFICE2, 130x267 at 3x) -> audit sheet (registry card, 5 zones, check strip, PASS / REJECT).
 (function () {
 const AX = window.AX, G = AX.G, N = G.N, C = G.C;
-const POS = window.AX.ART && AX.ART.POS, BG = POS && AX.ART.size && AX.ART.size('desk_bg');
-// desk zoom: with the art, show a 130-px-wide crop of the 180-px desk at exactly 3x (whole pixels); VX = crop's left edge
-const ZM = !!(BG && BG.w), W = ZM ? 130 : 195, VX = ZM ? 24 : 0, H = Math.ceil(W * 800 / 390), BH = BG && BG.h ? BG.h : H, SC = 390 / W;
+const O = AX.OFFICE2, W = 130, H = 267, SC = 3;
 const app = document.getElementById('app'), cv = document.getElementById('scene'), cx = cv.getContext('2d'), ov = document.getElementById('ov');
 cv.width = W; cv.height = H; cv.style.height = H * SC + 'px'; cx.imageSmoothingEnabled = false;
 let S = null, ui = {card:null, modal:null, tour:null, paused:false, title:true, flag:null, bubble:null, t:0};
@@ -11,12 +10,13 @@ const $ = (h, cls) => { const d = document.createElement('div'); if (cls) d.clas
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
 const pick = a => a && a.length ? a[Math.floor(Math.random() * a.length)] : '';
 const U = () => C().ui;
-const sfx = n => { if (AX.SFX) AX.SFX.play(n); };
+const sfx = n => { if (AX.SFX) AX.SFX.play(AX.SFX.names && !AX.SFX.names.includes(n) ? ({pin:'paper'}[n] || n) : n); };
+const btn = (cls, h) => { const b = document.createElement('button'); b.className = cls; b.innerHTML = h || ''; return b; };
 
 // ---------- juice (Kai, Animator): real-time UI motion only; game time is untouched ----------
 const RMQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const RM = () => !!(RMQ && RMQ.matches);
-// canvas nudges in whole scene pixels, one step per 40 ms: tray lift when a form is taken, tray dip when one lands
+// canvas nudges in whole scene pixels, one step per 40 ms: tray lift when an audit is taken, tray dip when one lands
 const BUMP = {intray:[-1, -1, 0], outtray:[1, 1, -1, 0]}, bumpAt = {intray:-1e9, outtray:-1e9};
 const BOX = [-8, -4, 0, -2, -1, 0];   // fired box: drop and settle, 50 ms a step
 const bump = id => { if (!RM()) bumpAt[id] = performance.now(); };
@@ -30,111 +30,95 @@ function thud(el) { if (!el || RM()) return; replay(el, 'thud'); }
 // point the card's transform-origin at a desk object, so it scales out of / into that tray
 function aimAt(el, id) {
   const r = sceneRect(id); if (!r) return;
-  el.style.transformOrigin = `${Math.round(r.x + r.w / 2 - 10)}px ${Math.round(r.y + r.h / 2 - 224)}px`;
+  el.style.transformOrigin = `${Math.round(r.x + r.w / 2 - 6)}px ${Math.round(r.y + r.h / 2 - 216)}px`;
 }
 
-// ---------- art (with stub fallback until js/art.js lands) ----------
-const FBS = {door_open:[40, 84], door_half:[40, 84], door_shut:[40, 84], clock:[26, 26], calendar:[24, 28], plant_perky:[24, 36], plant_droopy:[24, 36], plant_limp:[24, 36], plant_crispy:[24, 36],
-  lamp_steady:[26, 44], lamp_wobble:[26, 44], lamp_flicker:[26, 44], lamp_dim:[26, 44], intray_0:[46, 18], intray_1:[46, 22], intray_2:[46, 28], intray_3:[46, 34], outtray:[46, 18],
-  envelope:[18, 12], letter:[24, 18], rulebook:[40, 16], rulebook_open:[48, 30], ribbon:[8, 18], mug:[14, 16], biscuits:[22, 14], box:[72, 46], refcard:[46, 22], newboss:[32, 32],
-  boss_smile:[32, 32], boss_neutral:[32, 32], boss_scowl:[32, 32], idcard:[20, 14], receipt:[14, 20], sticky:[14, 14], ledger:[24, 30], stamp_approve:[16, 16], stamp_return:[16, 16], flag:[16, 12], form:[20, 26]};
-const FBC = {door:'#6b4a2b', clock:'#eee', calendar:'#fff', plant:'#4a9a3a', lamp:'#e8c040', intray:'#9a6a3a', outtray:'#9a6a3a', envelope:'#f2f2e0', rulebook:'#7a4b22', mug:'#c0392b', biscuits:'#c9a', box:'#b08850', refcard:'#fffdf3',
-  boss:'#e0b090', newboss:'#d0a080', tp:'#e0b090', row:'#888', ico:'#666', rule:'#a33', stamp:'#2a2', mark:'#2a2', idcard:'#bde', receipt:'#fff', sticky:'#ffe46b', ledger:'#fff', letter:'#c49a62', ribbon:'#c33', flag:'#c33'};
+// ---------- sprites (art.js), with code fallbacks for the rework's new pieces until Mira draws them ----------
 const hasArt = () => AX.ART && typeof AX.ART.draw == 'function';
-function sz(n) {
-  if (AX.ART && AX.ART.size) { try { const s = AX.ART.size(n); if (s && s.w) return s; } catch (e) {} }
-  const f = FBS[n] || (n.startsWith('tp_') ? [32, 32] : n.startsWith('rule_') || n.startsWith('row_') || n.startsWith('ico_') || n.startsWith('mark_') ? [12, 12] : [16, 16]);
-  return {w:f[0], h:f[1]};
-}
-function draw(c, n, x, y, o) {
-  if (hasArt()) { try { AX.ART.draw(c, n, Math.round(x), Math.round(y), o || {}); } catch (e) {} return; }
-  const s = o && o.w ? {w:o.w, h:o.h} : sz(n);
-  const gl = {ico_tick:['#3f8a3a', 'v'], ico_cross:['#c0392b', 'x'], ico_sticky:['#e0c040', 'n'], ico_clock:['#555', 'o'], ico_drawer:['#7a4b22', '='], mark_approve:['#3f8a3a', 'A'], mark_return:['#c0392b', 'R']}[n];
-  if (gl) { c.fillStyle = gl[0]; c.fillRect(x, y, s.w, s.h); c.fillStyle = '#fff'; c.font = 'bold 10px monospace'; c.fillText(gl[1], x + 3, y + 10); return; }
-  c.fillStyle = FBC[n.split('_')[0]] || '#999'; c.fillRect(x, y, s.w, s.h);
-  c.strokeStyle = '#2b1d10'; c.strokeRect(x + .5, y + .5, s.w - 1, s.h - 1);
-  if (s.w >= 14) { c.fillStyle = '#2b1d10'; c.font = '5px monospace'; c.fillText(n.slice(0, Math.floor(s.w / 3)), x + 1, y + 6); }
-}
+const has = n => !!(AX.ART && AX.ART.SIZES && AX.ART.SIZES[n]);
+function sz(n) { if (has(n)) return AX.ART.size(n); return {w:16, h:16}; }
+function draw(c, n, x, y, o) { if (hasArt()) { try { AX.ART.draw(c, n, Math.round(x), Math.round(y), o || {}); } catch (e) {} } }
 const icoFit = (n, mw, mh) => { const s = sz(n); return ico(n, Math.max(.5, Math.min(mw / (s.w || 1), mh / (s.h || 1)))); };
 function ico(n, k, o) {
   const s = o && o.w ? o : sz(n), c = document.createElement('canvas');
   c.width = s.w; c.height = s.h; c.className = 'ic'; c.style.width = s.w * k + 'px'; c.style.height = s.h * k + 'px';
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; draw(g, n, 0, 0, o || {}); return c;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (has(n)) draw(g, n, 0, 0, o || {}); else if (PIX[n]) pix(g, PIX[n]);
+  return c;
 }
+// 10x10 pixel glyphs: fallback check icons (until chk_* exist) and a padlock
+const PIX = {
+  chk_names:['..####....', '.#....#...', '.#....#...', '..####....', '..........', '.######...', '#......#..', '#......#..', '..........', '..........'],
+  chk_sum:['##########', '#........#', '#.##..##.#', '#........#', '#.##..##.#', '#........#', '#.######.#', '#........#', '##########', '..........'],
+  chk_signature:['........#.', '.......#.#', '......#.#.', '.##..#.#..', '#..##.#...', '#....#....', '.#..#.#...', '..##...##.', '##########', '..........'],
+  chk_dates:['.#....#...', '########..', '#......#..', '########..', '#.#.#..#..', '#......#..', '#.#.#..#..', '#......#..', '########..', '..........'],
+  chk_filed:['..####....', '..####....', '...##.....', '.######...', '########..', '..........', '#......#..', '#.####.#..', '########..', '..........'],
+  lock:['...####...', '..#....#..', '..#....#..', '.########.', '.#......#.', '.#..##..#.', '.#..##..#.', '.#......#.', '.########.', '..........'],
+};
+const PIXC = {chk_names:'#3a5a8a', chk_sum:'#2f6a35', chk_signature:'#5a3a7a', chk_dates:'#9a3a2a', chk_filed:'#8a5a1a', lock:'#2b1d10'};
+function pix(g, m) { const n = Object.keys(PIX).find(k => PIX[k] == m); g.canvas.width = 10; g.canvas.height = 10; g.fillStyle = PIXC[n] || '#2b1d10'; m.forEach((r, y) => [...r].forEach((ch, x) => { if (ch == '#') g.fillRect(x, y, 1, 1); })); }
+const chkIco = (c, k) => { const n = 'chk_' + c; const el = ico(n, k, has(n) ? null : {w:10, h:10}); return el; };
+// company logos: logo_<id> from Mira when drawn; meanwhile build 7 portraits where they fit, else an initials badge
+const TPF = {tuck:'tp_tuck', vance:'tp_2', pip:'tp_3', bloom:'tp_4', rex:'tp_5', gord:'tp_7'};
+function logoEl(id, px) {
+  const n = /^tp_/.test(id) && has(id) ? id : has('logo_' + id) ? 'logo_' + id : TPF[id] && has(TPF[id]) ? TPF[id] : null;
+  if (n) { const c = icoFit(n, px, px); c.classList.add('logo'); return c; }
+  const co = C().companies.find(x => x.id == id) || {name:id}, h = [...String(id)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 7);
+  const d = $(esc(co.name.replace(/[^A-Za-z ]/g, '').split(' ').filter(w => w && w != 'Ltd' && w != 'Co').slice(0, 2).map(w => w[0]).join('')), 'logo lb');
+  d.style.cssText = `width:${px}px;height:${px}px;background:hsl(${h % 360},45%,62%);font-size:${Math.round(px * .42)}px`;
+  return d;
+}
+// signature squiggles: sig_0..5 from Mira when drawn; meanwhile six squiggles drawn in code (48x16)
+const SQ = [
+  t => [2 + 44 * t, 8 + 5 * Math.sin(t * 14)],
+  t => [2 + 42 * t + 4 * Math.cos(t * 30), 8 + 5 * Math.sin(t * 30) * (1 - t * .5)],
+  t => [2 + 44 * t, 8 + 6 * Math.sin(t * 6) * Math.cos(t * 21)],
+  t => [4 + 40 * t + 3 * Math.sin(t * 40), 12 - 9 * Math.abs(Math.sin(t * 9))],
+  t => [2 + 44 * t, 8 + 6 * (2 * Math.abs((t * 6) % 1 - .5) - .5) * (t < .55 ? 1 : -1.4)],
+  t => [4 + 40 * t + 5 * Math.sin(t * 22), 8 + 4 * Math.cos(t * 11) + 3 * Math.sin(t * 33)]];
+function sigEl(i, k) {
+  if (i == null) { const d = $('', 'sigc'); d.style.cssText = `width:${48 * k}px;height:${16 * k}px`; return d; }
+  if (has('sig_' + i)) return icoFit('sig_' + i, 48 * k, 16 * k);
+  const c = document.createElement('canvas'); c.width = 48; c.height = 16; c.className = 'ic sigc'; c.style.width = 48 * k + 'px'; c.style.height = 16 * k + 'px';
+  const g = c.getContext('2d'), f = SQ[i % SQ.length]; g.fillStyle = '#1c2a6a';
+  for (let s = 0; s <= 300; s++) { const [x, y] = f(s / 300); g.fillRect(Math.round(x), Math.max(0, Math.min(15, Math.round(y))), 1, 1); }
+  return c;
+}
+const PROF = {auditor:'ledger', stock:'box', expenses:'receipt', customs:'stamp_approve'};
+const profIco = (id, px) => has('prof_' + id) ? icoFit('prof_' + id, px, px) : icoFit(PROF[id] || 'letter', px, px);
 
-// ---------- scene layout (fractions of the scene; anchor bottom-centre) ----------
-const LAY = {door:[.81, .52], clock:[.5, .13], calendar:[.17, .30], refcard:[.42, .5], plant:[.12, .75], lamp:[.88, .75], intray:[.31, .83], outtray:[.69, .83], rulebook:[.5, .95], mug:[.88, .94], biscuits:[.13, .94], box:[.5, .82]};
-// zoomed layout (scene px, top-left), over Mira's POS: everything fits in x 24..154; the plant sits on the window sill
-const ZP = ZM ? {plant:{x:28, y:67}, clock:{x:98, y:22}, calendar:{x:98, y:50}, door:{x:120, y:36}, refcard:{x:28, y:116},
-  intray:{x:28, y:164}, outtray:{x:66, y:164}, rulebook:{x:104, y:175}, lamp:{x:123, y:152}, mug:{x:138, y:192}, biscuits:{x:24, y:191},
-  box:{x:61, y:162}, box_packed:{x:61, y:142}} : {};
+// ---------- the office (Mira's AX.OFFICE2) ----------
 const LV = q => q == 0 ? 0 : q <= 2 ? 1 : q <= 5 ? 2 : 3;
-function objs() {
-  const o = [], add = (id, n) => { const s = sz(n), P = ZP[n] || ZP[id] || (POS && (POS[n] || POS[id])), a = LAY[id];
-    o.push(P ? {id, n, x:P.x, y:P.y, w:s.w, h:s.h} : {id, n, x:Math.round(a[0] * W - s.w / 2), y:Math.round(a[1] * H - s.h), w:s.w, h:s.h}); };
-  if (!S) return o;
-  const d = ({happy:'door_open', normal:'door_half', grim:'door_shut'})[S.mood] || 'door_half';
-  add('door', d); add('clock', 'clock'); add('calendar', 'calendar');
-  if (S.ref.on || S.ref.cleared) add('refcard', 'refcard');
-  if (S.phase == 'fired') { add('box', AX.ART && AX.ART.SIZES && AX.ART.SIZES.box_packed ? 'box_packed' : 'box'); return o; }
-  add('plant', 'plant_' + S.clue.plant); add('lamp', 'lamp_' + S.clue.lamp);
-  const lv = LV(S.queue.length + (S.cur ? 1 : 0));
-  add('intray', 'intray_' + lv);
-  add('outtray', 'outtray'); add('rulebook', 'rulebook'); add('mug', 'mug');
-  if (S.mood == 'happy') add('biscuits', 'biscuits');
-  // audit envelope: leans against the in-tray's front, never on the stack; its own hit box below the tray (>= 44 px each way)
-  if (S.phase == 'work' && G.envelope(S)) {
-    const t = o.find(x => x.id == 'intray'), s = sz('envelope_lean'), x = t.x + t.w - s.w - 2, y = t.y + t.h - s.h + 10;
-    o.push({id:'envelope', n:'envelope_lean', x, y, w:s.w, h:s.h, hit:{x:x - 1, y:t.y + t.h, w:s.w + 2, h:Math.max(s.h, Math.ceil(46 / SC))}});
-  }
-  return o;
+// fallback zones (scene px) when art.js / office2.js are missing
+const FBZ = [{id:'door', x:85, y:16, w:45, h:88}, {id:'clock', x:61, y:13, w:20, h:20}, {id:'intray', x:4, y:154, w:48, h:40}, {id:'outtray', x:58, y:160, w:48, h:34}, {id:'envelope', x:28, y:195, w:22, h:16}, {id:'box', x:37, y:150, w:56, h:60}];
+function stOf(now) {
+  if (!S || S.phase == 'board') return {tint:'morning', mood:'normal', files:2, out:0, day:1, time:560};
+  return {tint:tint(), wall:Math.max(0, (S.runs || 1) - 1), mood:S.mood, plant:S.clue.plant, lamp:S.clue.lamp, frame:Math.floor((now || performance.now()) / 220) % 2,
+    time:S.clock, day:S.day, files:LV(S.queue.length + (S.cur && !ui.card ? 1 : 0)), out:LV(S.done.length), envelope:S.phase == 'work' && !!G.envelope(S), ref:!!(S.ref.on || S.ref.cleared), fired:S.phase == 'fired'};
 }
-// what a tap hits: trays first (so the envelope and biscuits never steal them), then the rest front to back
-const HITP = ['intray', 'outtray', 'envelope', 'box', 'rulebook'];
-function hitAt(x, y) {
-  const os = objs(), inR = (r, p) => x >= r.x - p && x <= r.x + r.w + p && y >= r.y - p && y <= r.y + r.h + p;
-  const box = o => o.hit || (o.id == 'intray' && os.some(e => e.id == 'envelope') ? {x:o.x, y:o.y, w:o.w, h:o.h - 3} : o);
-  for (const id of HITP) { const o = os.find(e => e.id == id); if (o && inR(box(o), o.hit ? 0 : 3)) return o; }
-  return os.slice().reverse().find(o => !HITP.includes(o.id) && inR(o, 3));
-}
+const zones = () => O ? O.zones(stOf()) : FBZ.filter(z => S && (S.phase == 'fired') == (z.id == 'box') && (z.id != 'envelope' || (S.phase == 'work' && G.envelope(S))));
+function hitAt(x, y) { if (O) return O.zoneAt(stOf(), x, y); return zones().find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null; }
 function tint() {
   if (!S) return 'morning';
   if (S.phase == 'fired') return 'fired';
   if (S.phase == 'ledger') return 'night';
   const c = S.clock; return c < 660 ? 'morning' : c < 840 ? 'noon' : c < 960 ? 'afternoon' : 'dusk';
 }
-function fbDesk(t) {
-  const sky = {morning:'#9fd3f0', noon:'#7ec3f0', afternoon:'#f0c27e', dusk:'#d9786a', night:'#1d2540', fired:'#8a8a8a'}[t];
-  cx.fillStyle = t == 'fired' ? '#9a9070' : '#d9a93a'; cx.fillRect(0, 0, W, H);
-  cx.fillStyle = '#5a3a16'; cx.fillRect(38, 60, 82, 82); cx.fillStyle = sky; cx.fillRect(42, 64, 74, 74);
-  cx.fillStyle = '#7a4b22'; cx.fillRect(0, H * .62, W, H * .38); cx.fillStyle = '#5a3a16'; cx.fillRect(0, H * .62, W, 4);
-}
 function render(now) {
   cx.clearRect(0, 0, W, H);
-  const t = tint();
-  cx.save(); cx.translate(-VX, 0);
-  try { scene(now, t); } finally { cx.restore(); }
-}
-function scene(now, t) {
-  if (hasArt()) { draw(cx, 'desk_bg', 0, 0, {w:BG.w, h:BH, tint:t, wall:(S && S.runs || 1) - 1}); if (BH < H) cx.drawImage(cv, 0, BH - 1, W, 1, 0, BH, W, H - BH); } else fbDesk(t);
-  if (!S) return;
-  const fr = Math.floor(now / 220) % 2, art = hasArt();
-  if (S.phase != 'fired') ui.boxAt = null;
-  for (const o of objs()) {
-    const dy = bumpDy(o.id, now);
-    draw(cx, o.n, o.x, o.y + dy, {frame:fr, time:S.clock, n:S.day, tint:t});
-    if (!art && o.id == 'clock') hands(o);
-    if (!art && o.id == 'calendar') { cx.fillStyle = '#2b1d10'; cx.font = 'bold 9px "Pixelify Sans",monospace'; cx.textAlign = 'center'; cx.fillText(String(S.day), o.x + o.w / 2, o.y + o.h - 6); cx.textAlign = 'left'; }
+  if (!O) { cx.fillStyle = '#d9a93a'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#7a4b22'; cx.fillRect(0, 104, W, H - 104); return; }
+  const st = stOf(now);
+  if (st.fired) {   // the box drops and settles: Mira's scene without it, then the box on top at the bounce offset
+    const A = AX.ART, d0 = A.draw; A.draw = function (c, n) { if (n != 'box_packed') return d0.apply(A, arguments); };
+    try { O.draw(cx, st); } finally { A.draw = d0; }
+    draw(cx, 'box_packed', O.L.box.x, O.L.box.y + bumpDy('box', now), {tint:'fired'});
+    return;
   }
-  if (t == 'night' && !art) { cx.fillStyle = 'rgba(10,15,40,.25)'; cx.fillRect(0, 0, W, H); }
+  ui.boxAt = null;
+  O.draw(cx, st);
+  for (const id of ['intray', 'outtray']) { const dy = bumpDy(id, now); if (dy) { const r = O.L[id], img = cx.getImageData(r.x, r.y - 30, r.w, r.h + 30); cx.putImageData(img, r.x, r.y - 30 + dy); } }
 }
-function hands(o) {
-  const cxm = o.x + o.w / 2, cym = o.y + o.h / 2, r = Math.min(o.w, o.h) / 2 - 3, m = S.clock;
-  const ln = (a, l, col) => { cx.fillStyle = col; for (let i = 0; i <= l; i += .5) cx.fillRect(Math.round(cxm + Math.sin(a) * i - .5), Math.round(cym - Math.cos(a) * i - .5), 1, 1); };
-  ln((m % 720) / 720 * Math.PI * 2, r * .55, '#2b1d10'); ln((m % 60) / 60 * Math.PI * 2, r * .85, '#2b1d10');
-  if (S.phase == 'work' && m >= 960) ln((m % 60) / 60 * Math.PI * 2, r * .85, '#c0392b');
-}
-const sceneRect = id => { const o = objs().find(x => x.id == id); return o && {x:(o.x - VX) * SC, y:o.y * SC, w:o.w * SC, h:o.h * SC}; };
+const sceneRect = id => { const o = zones().find(x => x.id == id); return o && {x:o.x * SC, y:o.y * SC, w:o.w * SC, h:o.h * SC}; };
 
 // ---------- fit to screen ----------
 function fit() { const k = Math.min(innerWidth / 390, innerHeight / 800); app.style.transform = `translate(-50%,-50%) scale(${k})`; ui.k = k; }
@@ -158,7 +142,7 @@ function bubble(text, x, y, ms) {
 }
 function pzBtn() {
   if (document.getElementById('pz')) return;
-  const b = document.createElement('button'); b.id = 'pz'; b.className = 'ibtn'; b.innerHTML = '&#10074;&#10074;'; b.onclick = pauseMenu; ov.appendChild(b);
+  const b = btn('ibtn', '&#10074;&#10074;'); b.id = 'pz'; b.onclick = pauseMenu; ov.appendChild(b);
 }
 
 // ---------- title ----------
@@ -166,19 +150,55 @@ function title() {
   ui.title = true; clearOv();
   const d = $(`<h1>${esc(U().title || "Axin' ur Taxin'")}</h1>`, 'dim title');
   const sv = G.load();
-  const go = (fn) => { d.remove(); ui.title = false; fn(); pzBtn(); };
-  if (sv && !sv.fired) { const b = document.createElement('button'); b.className = 'big'; b.textContent = U().cont || 'Continue'; b.onclick = () => go(() => { S = sv; resume(); }); d.appendChild(b); }
-  if (sv && sv.fired) { const b = document.createElement('button'); b.className = 'big'; b.textContent = U().cont || 'Continue'; b.onclick = () => go(() => { S = sv; fired(true); }); d.appendChild(b); }
-  const n = document.createElement('button'); n.className = 'big' + (sv ? ' alt' : ''); n.textContent = sv ? (U().newGame || 'New job') : (U().start || 'Clock in');
-  n.onclick = () => go(() => { const t = sv ? sv.tours : ui.keepTours; S = G.fresh(t ? {tours:t, runs:0, best:sv ? sv.best : 0} : null, false); S.runs = 1; G.save(S); morning(); });
+  const go = fn => { d.remove(); ui.title = false; fn(); pzBtn(); };
+  if (sv) { const b = btn('big', esc(U().cont || 'Continue')); b.onclick = () => go(() => { S = sv; G.save(S); resume(); }); d.appendChild(b); }
+  const n = btn('big' + (sv ? ' alt' : ''), esc(sv ? U().newGame || 'New job' : U().start || 'Clock in'));
+  n.onclick = () => go(() => { const t = sv ? sv.tours : ui.keepTours; S = G.fresh(t ? {tours:t, best:sv ? sv.best : 0} : null); G.save(S); board(); });
   d.appendChild(n);
   ov.appendChild(d);
 }
 function resume() {
+  if (S.phase == 'board') return board();
   if (S.phase == 'fired') return fired(true);
   if (S.phase == 'ledger') return ledger();
   if (S.phase == 'morning') return morning();
   if (S.cur) openCard();
+}
+
+// ---------- job board ----------
+function board() {
+  clearOv([document.getElementById('pz')]); ui.card = null;
+  const el = $('', 'board'), jobs = C().jobs || [];
+  const grid = $('', 'ads'); el.appendChild(grid);
+  jobs.forEach((j, i) => {
+    const J = G.JOBS[j.id] || {open:false}, a = btn('ad' + (J.open ? '' : ' locked'));
+    a.dataset.id = j.id; a.style.rotate = [-2, 1.5, 2, -1.5][i % 4] + 'deg';
+    a.innerHTML = `<i class="pin"></i><div class="ai"></div><b>${esc(j.title)}</b><span>${esc(j.firm)}</span>`;
+    a.querySelector('.ai').appendChild(profIco(j.id, 52));
+    if (!J.open) a.appendChild(ico('lock', 3, {w:10, h:10}));
+    a.onclick = () => { if (ui.tour) return; if (!J.open) { replay(a, 'shake'); sfx('tk'); return; } adView(j); };
+    grid.appendChild(a);
+  });
+  const bad = Object.keys(S.badRef || {}).filter(k => S.badRef[k]);
+  if (bad.length) {
+    const r = (C().refs || {})[bad[0]] || G.refs(S), rc = $(`<i class="pin"></i>${esc(r.start)}`, 'refc pinned');
+    grid.appendChild(rc);
+  }
+  ov.appendChild(el); ui.board = el; sfx('pin');
+  const pz = document.getElementById('pz'); if (pz) ov.appendChild(pz);   // keep the pause button above the board
+  if (!S.tours.board) setTimeout(() => tour('board'), 300);
+}
+function adView(j) {
+  if (ui.modal) closeModal();
+  const el = $(`<i class="pin"></i><div class="ai"></div><h2>${esc(j.title)}</h2><div class="firm">${esc(j.firm)}</div><p>${esc(j.blurb || '')}</p>`, 'ad big');
+  el.querySelector('.ai').appendChild(profIco(j.id, 72));
+  const ap = btn('big apply', esc(U().apply || 'Apply')); el.appendChild(ap);
+  ap.onclick = e => {
+    e.stopPropagation(); if (ap.disabled || ui.tour) return; ap.disabled = true;
+    const h = $(esc(C().hired || 'HIRED'), 'hired'); el.appendChild(h); sfx('stamp_ok'); thud(el);
+    setTimeout(() => { closeModal(); if (ui.board) { ui.board.remove(); ui.board = null; } G.hire(S, j.id); G.save(S); morning(); }, RM() ? 300 : 900);
+  };
+  modal(el); sfx('paper');
 }
 
 // ---------- morning ----------
@@ -188,7 +208,7 @@ function morning() {
   if (S.fired) steps.push(() => fired());
   else {
     if (S.ref.on && !S.ref.shown) steps.push(() => refRead(next));
-    if (S.newRule) steps.push(() => rulebook(S.rules.length - 1, next, true));
+    if (S.news && S.news.length) steps.push(() => checkBook(S.news, next));
     steps.push(() => { S.letters = []; G.startWork(S); G.save(S); greet(); workTours(); });
   }
   let i = 0; function next() { closeModal(); const f = steps[i++]; f && f(); }
@@ -203,111 +223,133 @@ function workTours() {
   if (!S.tours.desk) return tour('desk');
   if (S.day >= 3 && !S.tours.recheck && S.done.length) return tour('recheck');
 }
+const newChk = () => { const n = (S.news || []).find(x => x.k == 'check'); return n && n.id; };
 
 // ---------- letters ----------
 function letter(l, done) {
-  const el = $(`<div class="lt"><div style="display:flex;gap:8px;align-items:center" class="lh"></div><div>${esc(l.text)}</div></div>`, 'letter');
-  const h = el.querySelector('.lh'); h.appendChild(ico('letter', 2)); h.appendChild(ico('tp_' + l.face, 1.5)); h.appendChild(ico('rule_' + l.rule, 2.5));
+  const el = $(`<div class="lt"><div class="lh"></div><div>${esc(l.text)}</div>${l.note ? `<div class="note">${esc(l.note)}</div>` : ''}</div>`, 'letter');
+  const h = el.querySelector('.lh'); h.appendChild(icoFit('letter', 40, 36)); h.appendChild(logoEl(l.logo, 44)); if (l.check) h.appendChild(chkIco(l.check, 3.6));
   ui.paused = true; if (!l.own) sfx('bad');
   modal(el, false).onclick = () => { if (ui.tour) return; ui.paused = false; done ? done() : closeModal(); };
-  if (!S.tours.audit && !l.own) setTimeout(() => tour('audit'), 50);
+  if (!S.tours.letter && !l.own) setTimeout(() => tour('letter'), 50);
 }
 
-// ---------- rulebook ----------
-function rulebook(page, done, isNew) {
-  const ids = S.rules; let p = page == null ? ids.length - 1 : page;
-  const el = $('', 'book');
-  const paint = () => {
-    const id = ids[p], r = C().rules[id] || {title:id, line:''};
-    el.innerHTML = `<div class="page"><div class="ib"></div><h2>${esc(r.title)}</h2><p>${esc(r.line)}</p></div><div class="nav"><button class="pv">&#9664;</button><div class="dots">${ids.map((x, i) => `<i class="${i == p ? 'on' : ''}"></i>`).join('')}</div><button class="nx">&#9654;</button></div>`;
-    el.querySelector('.ib').appendChild(ico('rule_' + id, 6));
-    if (id == S.newRule || (isNew && p == ids.length - 1)) { const rb = ico('ribbon', 3); rb.classList.add('ribbon'); rb.style.position = 'absolute'; el.querySelector('.page').appendChild(rb); }
-    el.querySelector('.pv').onclick = e => { e.stopPropagation(); p = (p + ids.length - 1) % ids.length; paint(); sfx('flip'); };
-    el.querySelector('.nx').onclick = e => { e.stopPropagation(); p = (p + 1) % ids.length; paint(); sfx('flip'); };
-  };
-  paint(); sfx(isNew ? 'paper' : 'flip');
-  noBubble(); const prev = ui.modal; if (prev) prev.style.display = 'none';
-  const d = $('', 'dim'); d.appendChild(el); ov.appendChild(d);
-  const close = () => { d.remove(); if (prev) prev.style.display = ''; done && done(); };
-  if (done) { d.onclick = e => { if (!e.target.closest('.nav')) close(); }; ui.modal = d; }
-  else d.onclick = e => { if (e.target == d) close(); };
-  d.dataset.book = 1;
+// ---------- check book: the unlock page (new checks and tricks), and today's checks from the rulebook on the desk ----------
+function checkBook(items, done) {
+  const c = C(), el = $('', 'book');
+  items.forEach(it => {
+    const ck = it.k == 'check' ? it.id : G.trickCheck(it.id), t = it.k == 'check' ? G.checkText(S, it.id) : G.trickText(S, it.id);
+    const r = $(`<div class="bt"><b>${esc(it.k == 'check' ? t.title : '')}</b><span>${esc(t.line || '')}</span></div>`, 'bk' + (it.k == 'check' ? ' ck' : ''));
+    r.insertBefore(ck ? chkIco(ck, 4.4) : $('', 'bx2'), r.firstChild);
+    if (!ck) r.firstChild.append(chkIco('names', 2.2), chkIco('sum', 2.2));
+    el.appendChild(r);
+  });
+  sfx(done ? 'paper' : 'flip');
+  const d = modal(el, done ? false : undefined);
+  if (done) d.onclick = () => { if (!ui.tour) done(); }; else { d.dataset.book = 1; el.onclick = () => closeModal(); }
 }
 
-// ---------- task card ----------
+const allChecks = () => checkBook(S.checks.map(id => ({k:'check', id})));
+
+// ---------- the audit card ----------
+const isOn = c => S.checks.includes(c);
+// record card: the registry card (company) or the tax office's record (person); labels follow the subject
+const idsTxt = (r, ids) => r.person ? `<i>${esc(U().taxNo)}</i> ${esc(ids[0])}` : ids.map(esc).join(' · ');
+const d1Lbl = r => esc(r.person ? U().born : U().yearEnd);
+function regEl(a) {
+  const r = a.reg, u = U(), off = c => isOn(c) ? '' : ' off';
+  const el = $(`<div class="rh">${esc(r.registry)}</div><div class="rl"></div>
+    <div class="rn f${off('names')}" data-c="names"><b>${esc(r.name)}</b><span>${idsTxt(r, r.ids)}</span></div>
+    <div class="rg f${off('signature')}" data-c="signature"></div>
+    <div class="rz f${off('filed')}" data-c="filed">${esc(r.mark)}</div>
+    <div class="rd f${off('dates')}" data-c="dates"><span><i>${d1Lbl(r)}</i>${G.dstr(r.d1)}</span><span><i>${esc(u.due)}</i>${G.dstr(r.due)}</span></div>`, 'reg');
+  el.querySelector('.rl').appendChild(logoEl(a.logo, 44));
+  el.querySelector('.rg').appendChild(sigEl(r.sig, 1.75));
+  return el;
+}
+function zoneEl(z, a) {
+  const u = U(), r = a.reg; let h = '';
+  if (z.c == 'names') h = `<b>${esc(z.name)}</b><span class="dirs">${idsTxt(r, z.ids)}</span>${r.person ? `<small class="ttl">${esc(u.taxReturn || '')}</small>` : ''}`;
+  if (z.c == 'dates') h = `<div><i>${d1Lbl(r)}</i><b>${G.dstr(z.d1)}</b></div><div><i>${esc(u.filed)}</i><b>${G.dstr(z.filed)}</b></div>`;
+  if (z.c == 'sum') h = z.lines.map(l => `<div class="ln${l.r ? ' rf' : ''}"><span>${esc(l.t)}</span><b>${l.r ? '(' + l.v + ')' : l.v}</b></div>`).join('') + `<div class="ln tot"><span>${esc(u.total)}</span><b>${z.total}</b></div>`;
+  if (z.c == 'filed') h = `<div class="code"><i>${esc(u.form)}</i><b>${esc(z.code)}</b></div>` + (z.stamp ? `<div class="rcv">${esc(u.received)}<small>${esc((r.person ? C().offices : C().registries)[z.stamp] || '')}</small></div>` : '');
+  if (z.c == 'signature') h = `<div class="sg"></div><div class="who">${esc(z.who)}</div>`;
+  const d = $(h, 'z ' + z.c + (isOn(z.c) ? '' : ' off')); d.dataset.c = z.c;
+  d.insertBefore(chkIco(z.c, 1.8), d.firstChild); d.firstChild.classList.add('zi');
+  if (z.c == 'signature') d.querySelector('.sg').appendChild(sigEl(z.sig, 2));
+  return d;
+}
+function sheetEl(a) { const s = $('', 'sh'); a.zones.forEach(z => s.appendChild(zoneEl(z, a))); return s; }
 function openCard(from) {
-  const f = S.cur; if (!f) return;
+  const a = S.cur; if (!a) return;
   if (ui.card) ui.card.remove();
   ui.flag = null;
   const u = U(), el = $('', 'card tray');
   from = from || 'intray'; aimAt(el, from); bump(from);
-  el.innerHTML = `<div class="grab">&#9660;</div><div class="hd"><span class="pt"></span><span class="kd"></span></div><div class="rows"></div><div class="clipw"></div>
-    <button class="tab"></button><div class="peek"></div><div class="stamps"><button class="stamp a" data-s="A"><span class="si"></span>${esc(u.approve)}</button><button class="stamp r off" data-s="R"><span class="si"></span>${esc(u.ret)}</button></div>`;
-  el.querySelector('.pt').appendChild(ico('tp_' + f.face, 1.5));
-  el.querySelector('.kd').appendChild(icoFit(f.kind == 'address' ? 'idcard' : f.kind == 'sum' ? 'receipt' : f.kind == 'deadline' ? 'calendar' : 'letter', 48, 48));
-  el.querySelector('.tab').appendChild(ico('rulebook', 1));
-  el.querySelector('.stamp.a .si').appendChild(icoFit('stamp_approve', 40, 40));
-  el.querySelector('.stamp.r .si').appendChild(icoFit('stamp_return', 40, 40));
-  const rs = el.querySelector('.rows');
-  f.rows.forEach((r, i) => {
-    const d = $(`<span class="t">${esc(r.t)}</span><span class="v${r.k == 'signature' ? ' sig' : ''}">${esc(r.v)}</span>`, 'row'); d.dataset.i = i;
-    d.insertBefore(ico('row_' + r.k, 2), d.firstChild);
-    d.onclick = () => { ui.flag = ui.flag === i ? null : i; rs.querySelectorAll('.row').forEach((x, j) => x.classList.toggle('fl', j === ui.flag)); el.querySelector('.stamp.r').classList.toggle('off', ui.flag == null); };
-    rs.appendChild(d);
+  const grab = btn('grab', '&#9660;'); el.appendChild(grab);
+  el.appendChild(regEl(a)); const sh = sheetEl(a); el.appendChild(sh);
+  el.appendChild($('', 'strip'));
+  el.insertAdjacentHTML('beforeend', `<div class="stamps"><button class="stamp p" data-s="P"><span class="si"></span>${esc(u.pass)}</button><button class="stamp r off" data-s="R"><span class="si"></span>${esc(u.reject)}</button></div>`);
+  el.querySelector('.stamp.p .si').appendChild(icoFit('stamp_approve', 36, 36));
+  el.querySelector('.stamp.r .si').appendChild(icoFit('stamp_return', 36, 36));
+  sh.querySelectorAll('.z').forEach(z => z.onclick = () => {
+    if (z.classList.contains('off') || el.dataset.busy) return;
+    ui.flag = ui.flag == z.dataset.c ? null : z.dataset.c; sfx('tk');
+    sh.querySelectorAll('.z').forEach(x => x.classList.toggle('fl', x.dataset.c == ui.flag));
+    if (ui.flag && !RM()) replay(z, 'circ');
+    el.querySelector('.stamp.r').classList.toggle('off', !ui.flag);
   });
-  if (f.idc) { const c = $(`<b>${esc(f.idc.name)}</b>${esc(f.idc.address)}`, 'clip'); c.insertBefore(icoFit('idcard', 60, 40), c.firstChild); el.querySelector('.clipw').appendChild(c); }
-  peekStrip(el, f);
-  if (f.sticky) {
-    const s = $(esc(f.sticky.split(' ').slice(0, 4).join(' ') + '...'), 'sticky slap');
+  strip(el);
+  if (a.sticky) {
+    const t = a.sticky.t, short = t.split(' ').slice(0, 3).join(' ').replace(/[.,?!]+$/, '') + '...';
+    const s = $(esc(short), 'sticky slap' + (a.sticky.k == 'reject' ? ' rv' : ''));
     s.addEventListener('animationend', () => s.classList.remove('slap', 'pop'));
-    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); s.textContent = b ? f.sticky : f.sticky.split(' ').slice(0, 4).join(' ') + '...'; s.classList.remove('slap'); stickyAt(el, s, b); replay(s, 'pop'); };
+    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); s.textContent = b ? t : short; s.classList.remove('slap'); replay(s, 'pop'); };
     el.appendChild(s);
     setTimeout(() => { if (ui.card == el) sfx('sticky'); }, 200);
   }
-  el.querySelector('.tab').onclick = () => rulebook();
+  grab.onclick = () => closeCard(true);
   let y0 = null;
-  const grab = el.querySelector('.grab'); grab.onclick = () => closeCard(true);
   el.addEventListener('pointerdown', e => { y0 = e.clientY; });
-  el.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 70 && !e.target.closest('.stamp')) closeCard(true); y0 = null; });
+  el.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 90 && !e.target.closest('.stamp,.z')) closeCard(true); y0 = null; });
   el.querySelectorAll('.stamp').forEach(b => b.onclick = () => doStamp(b.dataset.s));
   ov.appendChild(el); ui.card = el; sfx('paper');
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
-  if (f.sticky && !S.tours.sticky && S.tours.desk) setTimeout(() => tour('sticky'), 300);
+  if (S.tours.desk) {
+    const nc = newChk();
+    if (a.tour == 2 && !S.tours.desk2) setTimeout(() => tour('desk2'), 300);
+    else if (nc && !S.tours['unlock_' + nc]) setTimeout(() => tour('unlock', 'unlock_' + nc), 300);
+    else if (a.sticky && a.sticky.k == 'pass' && !S.tours.sticky) setTimeout(() => tour('sticky'), 300);
+    else if (a.sticky && a.sticky.k == 'reject' && !S.tours.reverse) setTimeout(() => tour('reverse'), 300);
+  }
 }
-// peek strip: the active rules this kind of form can break, as icons in the gap above the stamps; tap one for its line, in place
-function peekStrip(el, f) {
-  const pk = el.querySelector('.peek'), ids = (G.KR[f.kind] || []).filter(r => S.rules.includes(r)).concat(S.rules.includes('signature') ? ['signature'] : []);
-  const btn = (id, on) => { const b = document.createElement('button'); b.className = 'pk' + (on ? ' on' : ''); b.dataset.r = id; b.appendChild(ico('rule_' + id, 2)); return b; };
-  const icons = () => { pk.classList.remove('open'); pk.innerHTML = ''; pk.onclick = null; ids.forEach(id => { const b = btn(id); b.onclick = e => { e.stopPropagation(); line(id); }; pk.appendChild(b); }); ui.peekOff = null; };
-  const line = id => { pk.classList.add('open'); pk.innerHTML = ''; pk.appendChild(btn(id, 1)); pk.appendChild($(esc((C().rules[id] || {line:id}).line), 'pkl')); pk.onclick = e => { e.stopPropagation(); icons(); }; ui.peekOff = icons; };
+// check strip: today's checks as icons; tap one to light its zone on the sheet and its field on the card, and read its line
+function strip(el) {
+  const pk = el.querySelector('.strip'), ids = S.checks;
+  const lit = c => el.querySelectorAll('.z,.reg .f').forEach(x => x.classList.toggle('hl', x.dataset.c == c));
+  const b = (c, on) => { const k = btn('pk' + (on ? ' on' : '')); k.dataset.c = c; k.appendChild(chkIco(c, 2.8)); return k; };
+  const icons = () => { pk.classList.remove('open'); pk.innerHTML = ''; pk.onclick = null; lit(null); ids.forEach(c => { const k = b(c); k.onclick = e => { e.stopPropagation(); line(c); }; pk.appendChild(k); });
+    const cb = btn('pk cb'); cb.appendChild(icoFit('clipboard', 26, 38)); cb.onclick = e => { e.stopPropagation(); allChecks(); }; pk.appendChild(cb); ui.peekOff = null; };
+  const line = c => { pk.classList.add('open'); pk.innerHTML = ''; pk.appendChild(b(c, 1)); pk.appendChild($(esc(G.checkText(S, c).line), 'pkl')); lit(c); sfx('flip'); pk.onclick = e => { e.stopPropagation(); icons(); }; ui.peekOff = icons; };
   icons();
 }
-app.addEventListener('pointerdown', e => { if (ui.peekOff && !e.target.closest('.peek')) ui.peekOff(); }, true);
-// the opened sticky sits in the gap above the peek strip; if the gap is too small it covers the strip instead (strip hidden meanwhile)
-function stickyAt(el, s, open) {
-  const pk = el.querySelector('.peek'); pk.style.visibility = ''; s.style.top = '';
-  if (!open) return;
-  const low = [...el.querySelectorAll('.rows,.clipw')].reduce((m, x) => Math.max(m, x.offsetTop + x.offsetHeight), 0);
-  let top = pk.offsetTop - s.offsetHeight - 4;
-  if (top < low + 2) { top = el.querySelector('.stamps').offsetTop - s.offsetHeight - 2; pk.style.visibility = 'hidden'; }
-  s.style.top = top + 'px';
-}
+app.addEventListener('pointerdown', e => { if (ui.peekOff && !e.target.closest('.strip')) ui.peekOff(); }, true);
 function closeCard(back) {
-  if (!ui.card) return; const el = ui.card; ui.card = null;
+  if (!ui.card) return; const el = ui.card; ui.card = null; ui.peekOff = null;
   if (back) G.putBack(S);
   aimAt(el, 'intray'); el.classList.remove('in'); setTimeout(() => el.remove(), 260);
 }
 function doStamp(st) {
   const el = ui.card; if (!el || el.dataset.busy || ui.tour) return;
-  if (st == 'R' && ui.flag == null) { const r = el.querySelector('.rows'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); sfx('tk'); return; }
+  if (st == 'R' && !ui.flag) { const r = el.querySelector('.sh'); replay(r, 'shake'); sfx('tk'); return; }
   el.dataset.busy = 1; ui.peekOff = null;
   const env0 = !!G.envelope(S);
   G.stamp(S, st, st == 'R' ? ui.flag : null); G.save(S);
-  setTimeout(() => sfx(st == 'A' ? 'stamp_ok' : 'stamp_no'), 90);   // by the stamp chosen, never by right or wrong
+  setTimeout(() => sfx(st == 'P' ? 'stamp_ok' : 'stamp_no'), 90);   // by the stamp chosen, never by right or wrong
   // juice: button squash, stamp head drops, ink scales in and the desk thuds on impact (CSS delays ~90 ms); booking above is already done
-  const btn = el.querySelector('.stamp.' + (st == 'A' ? 'a' : 'r')); if (btn && !RM()) replay(btn, 'hit');
-  if (!RM()) { const h = ico(st == 'A' ? 'stamp_approve' : 'stamp_return', 3); h.style.marginLeft = -h.width * 1.5 + 'px'; h.style.marginTop = -h.height * 1.5 + 'px'; h.classList.add('shead'); el.appendChild(h); }
-  el.appendChild($(esc(st == 'A' ? U().approve : U().ret), 'mark on ' + (st == 'A' ? 'a' : 'r')));
+  const b = el.querySelector('.stamp.' + (st == 'P' ? 'p' : 'r')); if (b && !RM()) replay(b, 'hit');
+  if (!RM()) { const h = ico(st == 'P' ? 'stamp_approve' : 'stamp_return', 3); h.style.marginLeft = -h.width * 1.5 + 'px'; h.style.marginTop = -h.height * 1.5 + 'px'; h.classList.add('shead'); el.appendChild(h); }
+  el.appendChild($(esc(st == 'P' ? U().pass : U().reject), 'mark on ' + (st == 'P' ? 'p' : 'r')));
   thud(el); thud(cv);
   setTimeout(() => {
     if (ui.card == el) ui.card = null; aimAt(el, 'outtray'); el.classList.add('gone'); setTimeout(() => el.remove(), 300);
@@ -321,46 +363,42 @@ function after() {
   if (S.phase == 'ledger') { bell(); return setTimeout(ledger, 450); }
   if (S.day >= 3 && !S.tours.recheck) setTimeout(() => tour('recheck'), 500);
 }
-// once the stamped form is in the out-tray, the next one opens by itself, unless the desk has news: a new envelope, a tour, day end, empty tray
+// once the stamped audit is in the out-tray, the next one opens by itself, unless the desk has news: a new envelope, a tour, day end
 function autoNext(env0) {
-  if (!S || S.phase != 'work' || ui.card || ui.tour || ui.modal || ui.paused || ui.title || !S.queue.length) return;
+  if (!S || S.phase != 'work' || ui.card || ui.tour || ui.modal || ui.paused || ui.title) return;
   if (G.envelope(S) && (!env0 || !S.tours.envelope)) return;
   if (S.day >= 3 && !S.tours.recheck) return;
-  if (G.open(S)) openCard();
+  if (G.open(S)) { bump('intray'); openCard(); }
 }
 function bell() { const k = S.seed + ':' + S.day; if (ui.bell != k) { ui.bell = k; sfx('bell'); } }
 
-// ---------- ledger ----------
-function formView(f, row) {
-  const el = $('', 'sheet');
-  el.innerHTML = `<div class="hd" style="display:flex;gap:8px;align-items:center"></div><div class="rows"></div>`;
-  el.querySelector('.hd').appendChild(ico('tp_' + f.face, 1.5));
-  if (f.bad) el.querySelector('.hd').appendChild(ico('rule_' + f.bad, 3));
-  if (f.sticky) el.querySelector('.hd').appendChild(icoFit('sticky', 32, 32));
-  if (row) { const s = $('', ''); s.style.marginLeft = 'auto'; s.appendChild(icoFit(row.st == 'A' ? 'mark_approve' : 'mark_return', 80, 40)); el.querySelector('.hd').appendChild(s); }
-  const rs = el.querySelector('.rows');
-  f.rows.forEach((r, i) => { const d = $(`<span class="t">${esc(r.t)}</span><span class="v${r.k == 'signature' ? ' sig' : ''}">${esc(r.v)}</span>`, 'row' + (r.bad ? ' hl' : '') + (row && row.flag === i ? ' fl' : '')); d.insertBefore(ico('row_' + r.k, 2), d.firstChild); rs.appendChild(d); });
-  if (f.idc) { const c = $(`<b>${esc(f.idc.name)}</b>${esc(f.idc.address)}`, ''); c.style.cssText = 'margin-top:8px;background:#dfeef5;border:2px solid #2b1d10;border-radius:5px;padding:6px;font-size:14px'; c.insertBefore(icoFit('idcard', 60, 40), c.firstChild); el.appendChild(c); }
+// ---------- day sheet ----------
+// replay: the handled audit, faults lit, the player's circle and stamp on it
+function replayEl(r) {
+  const a = r.a, el = $('', 'card rp');
+  el.appendChild(regEl(a)); const sh = sheetEl(a); el.appendChild(sh);
+  sh.querySelectorAll('.z').forEach(z => { z.classList.toggle('bad', a.faults.some(f => f.c == z.dataset.c)); z.classList.toggle('fl', z.dataset.c == r.flag); });
+  if (a.sticky) el.appendChild($(esc(a.sticky.t), 'sticky open rp' + (a.sticky.k == 'reject' ? ' rv' : '')));
+  el.appendChild($(esc(r.st == 'P' ? U().pass : U().reject), 'mark on ' + (r.st == 'P' ? 'p' : 'r')));
   return el;
 }
 function ledger() {
   clearOv([document.getElementById('pz')]); ui.card = null;
   const lg = S.ledger, el = $('', 'ledger');
-  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"></div><div class="lr" style="overflow:auto"></div><div class="sign"></div>`;
-  el.firstChild.insertAdjacentHTML('beforeend', `<h2 style="margin:0">${esc((U().days || [])[(S.day - 1) % 5] || '')} ${S.day}</h2>`);
+  el.innerHTML = `<div class="lh2"><h2>${esc((U().days || [])[(S.day - 1) % 5] || '')} ${S.day}</h2></div><div class="lr"></div><div class="sign"></div>`;
   const lr = el.querySelector('.lr');
-  const pop = v => { const dd = $('', 'dim'); dd.style.zIndex = 30; dd.appendChild(v); dd.onclick = () => dd.remove(); ov.appendChild(dd); return dd; };
+  const pop = v => { const dd = $('', 'dim rpd'); dd.style.zIndex = 30; dd.appendChild(v); dd.onclick = () => dd.remove(); ov.appendChild(dd); return dd; };
   const lrow = r => {
-    const d = $(`<span class="n">${esc(r.f.who)}</span><span class="ics"></span>`, 'lrow');
-    d.insertBefore(ico('tp_' + r.f.face, 1), d.firstChild);
+    const d = $(`<span class="n">${esc(r.a.co)}</span><span class="ics"></span>`, 'lrow');
+    d.insertBefore(logoEl(r.a.logo, 30), d.firstChild);
     const ics = d.querySelector('.ics');
     ics.appendChild(ico(r.out == 'ok' || r.out == 'refuse' ? 'ico_tick' : 'ico_cross', 2));
-    if (r.out == 'bend' || r.f.sticky) ics.appendChild(ico('ico_sticky', 2));
+    if (r.out == 'bend' || r.a.sticky) ics.appendChild(ico('ico_sticky', 2));
     if (r.slow) ics.appendChild(ico('ico_clock', 2));
-    d.onclick = e => { e.stopPropagation(); pop(formView(r.f, r)); };
+    d.onclick = e => { e.stopPropagation(); pop(replayEl(r)); };
     return d;
   };
-  // only the forms handled today; leftovers still cost (L.endDay) but stay hidden, like the meter
+  // only the audits handled today; leftovers still cost (G.endDay) but stay hidden, like the meter
   const rows = lg.rows.filter(r => r.out != 'unf'); rows.forEach(r => lr.appendChild(lrow(r)));
   const nr = rows.length, step = Math.min(60, Math.floor(420 / Math.max(1, nr)));
   setTimeout(() => { if (S && S.ledger == lg) sfx(lg.clean ? 'good' : lg.mis ? 'bad' : 'paper'); }, 220 + nr * step);
@@ -369,38 +407,37 @@ function ledger() {
   [...lr.children].forEach((d, i) => { d.classList.add('rin'); d.style.animationDelay = (120 + i * step) + 'ms'; });
   const sg = el.querySelector('.sign'); sg.classList.add('pop'); sg.style.animationDelay = (160 + nr * step) + 'ms';
   sg.appendChild(ico('boss_' + lg.sign, 1.5));
-  sg.insertAdjacentHTML('beforeend', `<span>${esc(pick(C().bye[{smile:'happy', neutral:'normal', scowl:'grim'}[lg.sign]]))}</span>`);
-  const go = document.createElement('button'); go.className = 'go'; go.innerHTML = '&#8962;'; el.appendChild(go);
+  sg.insertAdjacentHTML('beforeend', `<span>${esc(pick((C().daysheet || {})[lg.sign]))}</span>`);
+  const go = btn('go', '&#8962;'); el.appendChild(go);
   go.onclick = () => { closeModal(); G.nextDay(S); G.save(S); morning(); };
   modal(el, false);
   if (!S.tours.endday) setTimeout(() => tour('endday'), 300);
 }
 
-// ---------- fired, new job ----------
+// ---------- fired, bad reference ----------
 function tallyHtml(n) { let h = ''; for (let i = 0; i < n; i += 5) { const k = Math.min(5, n - i); h += `<span class="${k == 5 ? 'five' : ''}">${'<i></i>'.repeat(Math.min(4, k))}</span>`; } return h; }
 function fired(quiet) {
   clearOv([document.getElementById('pz')]); ui.card = null; S.phase = 'fired'; G.save(S);
   if (quiet !== true) sfx('fired');
-  const el = $(`<div>${esc(C().refs.start)}</div><div class="tally">${tallyHtml(S.firedDay || S.day)}</div>`, 'refc drop');
-  const sg = $('', ''); sg.style.cssText = 'margin-top:10px;display:flex;justify-content:flex-end'; sg.appendChild(ico('boss_scowl', 1.5)); el.appendChild(sg);
-  const d = $('', 'dim'); d.style.cssText = 'flex-direction:column;justify-content:flex-start;padding-top:110px;background:rgba(40,40,40,.25)'; d.appendChild(el);
-  const bx = document.createElement('button'), r = sceneRect('box') || {x:120, y:560, w:150, h:100}; bx.className = 'boxb';
+  const el = $(`<div>${esc(G.refs(S).start)}</div><div class="tally">${tallyHtml(S.firedDay || S.day)}</div>`, 'refc drop');
+  const sg = $('', 'fsg'); sg.appendChild(ico('boss_scowl', 1.5)); el.appendChild(sg);
+  const d = $('', 'dim fired'); d.appendChild(el);
+  const bx = btn('boxb'), r = sceneRect('box') || {x:111, y:450, w:168, h:180};
   bx.style.cssText = `position:absolute;left:${r.x - 10}px;top:${r.y - 10}px;width:${r.w + 20}px;height:${r.h + 20}px`;
-  bx.onclick = e => { e.stopPropagation(); d.remove(); S = G.newJob(S); G.save(S); morning(); };
+  bx.onclick = e => { e.stopPropagation(); d.remove(); ui.modal = null; S = G.toBoard(S); G.save(S); board(); };
   d.appendChild(bx); ov.appendChild(d); ui.modal = d;
 }
 function refRead(done) {
-  const el = $('', 'sheet'); el.style.cssText += ';display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;font-size:18px';
+  const el = $('', 'sheet rr'), ref = G.refs(S).start;
   el.appendChild(ico('newboss', 3));
-  el.insertAdjacentHTML('beforeend', `<div class="bubble" style="position:relative">${esc(G.fill(pick(C().refRead), {ref:C().refs.start}))}</div>`);
-  el.appendChild($(esc(C().refs.start), 'refc'));
+  el.insertAdjacentHTML('beforeend', `<div class="bubble" style="position:relative">${esc(G.fill(pick(C().refRead), {ref}))}</div>`);
+  el.appendChild($(esc(ref), 'refc'));
   S.ref.shown = true; G.save(S);
   modal(el, false).onclick = () => done();
 }
 function refCard() {
-  const r = C().refs, s = G.refStage(S);
-  const txt = s == 3 ? `<s>${esc(r.start)}</s><br>${esc(r.cleared)}` : s == 0 ? esc(r.start) : `<s>${esc(r.start)}</s><br>${esc(r.mid[s - 1])}`;
-  const el = $(txt, 'refc'); modal(el);
+  const r = G.refs(S), s = G.refStage(S);
+  modal($(s == 0 ? esc(r.start) : `<s>${esc(r.start)}</s><br>${esc(r.clean[s - 1] || '')}`, 'refc'));
 }
 
 // ---------- pause / what's new ----------
@@ -408,7 +445,7 @@ function pauseMenu() {
   if (ui.tour || ui.title) return;
   ui.paused = true;
   const el = $('', 'sheet menu');
-  const ver = (AX.CHANGES && AX.CHANGES[0]) ? 'v0.1 · build ' + AX.CHANGES[0].b : 'v0.1';
+  const ver = (AX.CHANGES && AX.CHANGES[0]) ? 'v0.2 · build ' + AX.CHANGES[0].b : 'v0.2';
   el.innerHTML = `<h2>${esc(U().pause || '')}</h2><div class="row2"><button class="sq rs">&#9654;</button><button class="sq tr${S && Object.keys(S.tours).length ? '' : ' on'}">&#8634;</button><button class="sq ng">&#10006;</button><button class="sq snd"></button></div><button class="ver">${esc(ver)}</button>`;
   const done = () => { closeModal(); ui.paused = false; };
   el.querySelector('.rs').onclick = done;
@@ -439,24 +476,35 @@ function handCv() {
   HAND.forEach((r, y) => { const a = r.indexOf('#'), b = r.lastIndexOf('#'); for (let x = a + 1; x < b; x++) if (r[x] == '.') { g.fillStyle = '#fff'; g.fillRect(x, y, 1, 1); } });
   return c;
 }
-function elRect(el) { if (!el) return null; const a = app.getBoundingClientRect(), r = el.getBoundingClientRect(), k = a.width / 390; return {x:(r.left - a.left) / k, y:(r.top - a.top) / k, w:r.width / k, h:r.height / k}; }
+function elRect(el) { if (!el) return null; const a = app.getBoundingClientRect(), r = el.getBoundingClientRect(), k = a.width / 390; return r.width ? {x:(r.left - a.left) / k, y:(r.top - a.top) / k, w:r.width / k, h:r.height / k} : null; }
+const CARDT = ['regcard', 'z_names', 'z_sum', 'z_faulty', 'z_new', 'reg_new', 'pass', 'reject', 'strip', 'sticky'];
+const DOMT = CARDT.concat(['ad', 'apply', 'letter', 'daysheet', 'row']);
 function target(t) {
-  const card = ['card', 'row', 'stamps', 'sticky'].includes(t) || (t == 'rulebook' && ui.card);
-  if (card && !ui.card && S.phase == 'work') { if (G.open(S)) openCard(); }
-  if (t == 'card') return elRect(ui.card && ui.card.querySelector('.rows'));
-  if (t == 'row') { const f = S.cur, i = f ? f.rows.findIndex(r => r.bad) : -1; return elRect(ui.card && ui.card.querySelectorAll('.row')[i < 0 ? 0 : i]); }
-  if (t == 'stamps') return elRect(ui.card && ui.card.querySelector('.stamps'));
-  if (t == 'sticky') return elRect(ui.card && ui.card.querySelector('.sticky'));
-  if (t == 'rulebook' && ui.card) return elRect(ui.card.querySelector('.tab'));
-  if (t == 'ledger') return elRect(ov.querySelector('.ledger'));
-  if (t == 'letter') return elRect(ov.querySelector('.letter'));
-  const map = {tray:'intray'};
-  return sceneRect(map[t] || t);
+  if (CARDT.includes(t) && !ui.card && S.phase == 'work') { if (G.open(S)) openCard(); }
+  const q = s => elRect(ov.querySelector(s)), c = s => ui.card && elRect(ui.card.querySelector(s));
+  const a = S.cur, nc = newChk();
+  if (t == 'ad') return q('.board .ad:not(.locked)');
+  if (t == 'apply') { if (!ov.querySelector('.apply')) { const j = (C().jobs || []).find(x => (G.JOBS[x.id] || {}).open); if (j) adView(j); } return q('.apply'); }
+  if (t == 'regcard') return c('.reg');
+  if (t == 'z_names' || t == 'z_sum') return c(`.z[data-c="${t.slice(2)}"]`);
+  if (t == 'z_faulty') return a && a.faults.length ? c(`.z[data-c="${a.faults[0].c}"]`) : null;
+  if (t == 'z_new') return nc ? c(`.z[data-c="${nc}"]`) : null;
+  if (t == 'reg_new') return nc ? c(`.reg .f[data-c="${nc}"]`) : null;
+  if (t == 'pass') return c('.stamp.p');
+  if (t == 'reject') return c('.stamp.r');
+  if (t == 'strip') return c('.strip');
+  if (t == 'sticky') return c('.sticky');
+  if (t == 'clipboard' && ui.card) return c('.strip .cb');
+  if (t == 'letter') return q('.letter');
+  if (t == 'daysheet') return q('.ledger');
+  if (t == 'row') return q('.lrow');
+  return sceneRect({tray:'intray'}[t] || t);
 }
-const DOMT = ['card', 'row', 'stamps', 'sticky', 'ledger', 'letter'];
-function tour(id) {
-  if (!S || S.tours[id] || ui.tour) return;
-  const T = (C().tours || []).find(x => x.id == id); S.tours[id] = 1; G.save(S);
+// key: where a once-only tour is remembered (the unlock tour runs once per new check)
+function tour(id, key) {
+  key = key || id;
+  if (!S || S.tours[key] || ui.tour) return;
+  const T = (C().tours || []).find(x => x.id == id); S.tours[key] = 1; G.save(S);
   if (!T || !T.steps.length) return;
   const el = $('', 'tour'), spot = $('', 'spot'), cap = $('', 'cap'), hand = handCv(); hand.classList.add('hand');
   el.appendChild(spot); el.appendChild(hand); el.appendChild(cap); ov.appendChild(el); ui.tour = el;
@@ -464,19 +512,18 @@ function tour(id) {
   const show = () => {
     let r = null;
     while (i < T.steps.length) { r = target(T.steps[i].target); if (r) break; i++; }
-    const tg = T.steps[i] && T.steps[i].target, desk = !DOMT.includes(tg) && !(tg == 'rulebook' && ui.card);
-    if (ui.modal) ui.modal.style.visibility = desk && i < T.steps.length ? 'hidden' : '';
-    if (i >= T.steps.length) { el.remove(); ui.tour = null; return; }
+    const tg = T.steps[i] && T.steps[i].target, desk = !DOMT.includes(tg);
+    if (ui.modal && !(tg == 'apply')) ui.modal.style.visibility = desk && i < T.steps.length ? 'hidden' : '';
+    if (i >= T.steps.length) { if (ui.modal) ui.modal.style.visibility = ''; el.remove(); ui.tour = null; return; }
     setTimeout(() => {
       r = target(T.steps[i].target) || r;
       const p = 6; spot.style.cssText = `left:${r.x - p}px;top:${r.y - p}px;width:${r.w + p * 2}px;height:${r.h + p * 2}px`;
-      hand.style.left = Math.min(340, r.x + r.w * .6) + 'px'; hand.style.top = (r.y + r.h * .6) + 'px';
-      cap.textContent = T.steps[i].text; cap.style.top = cap.style.bottom = '';
-      const ch = cap.offsetHeight, bt = r.y + r.h + 54, tg2 = T.steps[i].target, sr = ui.card && (['card', 'row', 'stamps', 'sticky'].includes(tg2) || tg2 == 'rulebook') && elRect(ui.card.querySelector('.stamps'));
-      if (sr) cap.style.top = Math.max(tg2 == 'row' || tg2 == 'card' ? r.y + r.h + 8 : 10, sr.y - ch - 8) + 'px';   // card targets: in the gap above the stamps
-      else if (r.y + r.h < 560 || bt + ch <= 790) cap.style.top = Math.min(790 - ch, bt) + 'px';
-      else if (r.y - 16 - ch >= 10) cap.style.bottom = (800 - r.y + 16) + 'px';
-      else cap.style.top = Math.max(10, r.y + 10) + 'px';
+      hand.style.left = Math.min(340, r.x + r.w * .6) + 'px'; hand.style.top = Math.min(750, r.y + r.h * .6) + 'px';
+      cap.textContent = T.steps[i].text; cap.style.top = '';
+      // caption: below the target, else above it, else in the free wall area over the scene
+      const ch = cap.offsetHeight, cand = [r.y + r.h + 54, r.y - ch - 16, 130, 60, 10];
+      const fits = y => y >= 8 && y + ch <= 792 && (y + ch < r.y - 8 || y > r.y + r.h + 8) && (!ui.card || y + ch < 214 || !CARDT.includes(T.steps[i].target) || y > r.y + r.h + 8);
+      cap.style.top = (cand.find(fits) != null ? cand.find(fits) : 10) + 'px';
     }, ui.card && !ui.card.classList.contains('in') ? 300 : 0);
   };
   el.onclick = e => { e.stopPropagation(); i++; show(); };
@@ -485,28 +532,29 @@ function tour(id) {
 
 // ---------- desk taps ----------
 cv.addEventListener('click', e => {
-  if (!S || ui.title || ui.tour || ui.modal || ui.paused) return;
-  const p = pt(e), o = hitAt(p.x / SC + VX, p.y / SC);
+  if (!S || ui.title || ui.tour || ui.modal || ui.paused || ui.board) return;
+  const p = pt(e), o = hitAt(p.x / SC, p.y / SC);
   if (!o) return;
   if (S.phase == 'fired' && o.id == 'box') { const b = ov.querySelector('.boxb'); b && b.click(); return; }
   if (o.id == 'refcard') return refCard();
   if (o.id == 'door') return bubble(pick(C().greet[S.mood]), 110, Math.min(560, (o.y + o.h * .55) * SC));
-  if (o.id == 'biscuits') return bubble(pick(C().biscuits), 30, o.y * SC - 60);
-  if (o.id == 'rulebook') return rulebook();
+  if (o.id == 'biscuits') return bubble(pick(C().biscuits), 120, o.y * SC - 70);
+  if (o.id == 'clipboard' || o.id == 'rulebook') return allChecks();
+  if (o.id == 'adder') { sfx('tk'); return; }
   if (S.phase != 'work' || ui.card) return;
   if (o.id == 'envelope') { const l = G.ownUp(S); G.save(S); if (l) letter(l, S.fired ? fired : null); else if (S.fired) fired(); return; }
-  if (o.id == 'intray') { if (G.open(S)) openCard(); return; }
+  if (['intray', 'ledger', 'approve', 'return'].includes(o.id)) { if (G.open(S)) openCard(); return; }
   if (o.id == 'outtray') { if (G.recheck(S)) { G.save(S); openCard('outtray'); } return; }
 });
 
 // ---------- main loop ----------
-let last = performance.now(), saveT = 0, envSeen = false;
+let last = performance.now(), saveT = 0;
 function loop(now) {
   const dt = Math.min(200, now - last); last = now;
   if (S && !ui.title && !ui.paused && !ui.tour && S.phase == 'work' && !(ui.modal && !ui.modal.dataset.book) && !(ui.card && ui.card.dataset.busy)) {
     G.tick(S, dt);
     const k = Math.floor(S.clock / 10); if (S.phase == 'work' && S.clock >= 960 && k != ui.tk) { ui.tk = k; sfx('tick'); }
-    if (S.phase == 'ledger') { closeCard(false); bell(); ledger(); G.save(S); }
+    if (S.phase == 'ledger') { closeCard(false); closeModal(); bell(); ledger(); G.save(S); }
     else if ((saveT += dt) > 3000) { saveT = 0; G.save(S); }
     if (S.phase == 'work' && !ui.card && G.envelope(S) && !S.tours.envelope) tour('envelope');
   }
@@ -514,7 +562,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && S) G.save(S); });
-window.__ax = {get S() { return S; }, set S(v) { S = v; }, ui, G, ledger, fired, morning, openCard, sceneRect};
+window.__ax = {get S() { return S; }, set S(v) { S = v; }, ui, G, ledger, fired, morning, board, openCard, sceneRect, tour};
 title();
 requestAnimationFrame(loop);
 })();

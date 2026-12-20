@@ -1,4 +1,4 @@
-// Axin' ur Taxin' - the auditor's office, redrawn (Mira, Pixel Artist). PREVIEW ONLY: not loaded by index.html yet.
+// Axin' ur Taxin' - the auditor's office, redrawn (Mira, Pixel Artist). Loaded by index.html after art.js; ui.js draws it.
 // One scene at exactly 3x: 130 x 267 scene px fills 390 x 800 (the last scene row is cropped by 1 screen px).
 // Rule of the layout: the wall owns y 0..103, the desk top owns y 104..249, and no two props share pixels,
 // so no prop ever hides another or steals its tap. Props stand in three rows on a deep desk top:
