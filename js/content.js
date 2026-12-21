@@ -351,7 +351,7 @@ window.AX.CONTENT = {
     ] },
     { id: 'item_heater', steps: [ { target: 'own_heater', text: 'Warm toes. Smaller heat bill.' } ] },
     { id: 'item_mug',    steps: [ { target: 'own_mug',    text: 'Sip slowly. Time does too.' } ] },
-    { id: 'item_photo',  steps: [ { target: 'own_photo',  text: 'Cat on duty. Job feels safer.' } ] },
+    { id: 'item_photo',  steps: [ { target: 'own_photo',  text: 'The cat believes in you.' } ] },
     { id: 'item_cactus', steps: [ { target: 'own_cactus', text: 'The boss likes it. Oddly.' } ] },
     { id: 'item_lens',   steps: [ { target: 'own_lens',   text: 'Once a day, peek for trouble.' } ] },
     { id: 'item_adder',  steps: [ { target: 'own_adder',  text: 'Tap the sum. It adds for you.' } ] }

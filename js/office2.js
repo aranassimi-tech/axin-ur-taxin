@@ -5,8 +5,7 @@
 //   sill  (feet at y 54, build 12): the boss's clues, desk lamp and plant, stand on the window sill so they stay in view
 //         above an open return (its sheet covers scene y 72 and down, its grab tab x 5..29 from y 55)
 //   back  (feet at y ~140, against the wall, centred): in-tray (envelope propped in front of it) and out-tray
-//   middle(feet at y ~185): checklist clipboard lying flat on the left, the tax code book (decoration) on the right with the
-//         biscuit tin on it on happy days
+//   middle(feet at y ~185): checklist clipboard lying flat on the left, the tax code book (decoration) on the right
 //   front (on the blotter, y 195..246): the open ledger, the APPROVE and RETURN stamps in their stand
 //   Build 17: every desk prop is drawn here at one scale; only things the game uses sit on the desk. Bought items
 //   (st.owned: heater, photo, cactus, adder, lens, mug) appear in reserved spots; their sprites are on AX.OFFICE2.sprites
@@ -53,7 +52,7 @@
     envelope: { x: 32, y: 140, w: 26, h: 15 },   // propped against the in-tray's front
     clipboard: { x: 6, y: 159, w: 34, h: 26 },  // lying flat
     book: { x: 89, y: 167, w: 36, h: 18 },       // the tax code, lying flat (decoration only, no tap zone)
-    biscuits: { x: 96, y: 148, w: 22, h: 20 },   // happy days only, standing on the tax code
+    biscuits: { x: 96, y: 148, w: 22, h: 20 },   // not drawn (Director, build 20: no biscuits on the desk); sprite kept
     blotter: { x: 2, y: 195, w: 126, h: 52 },
     ledger: { x: 10, y: 204, w: 64, h: 34 },
     stand: { x: 78, y: 232, w: 34, h: 6 },
@@ -310,7 +309,7 @@
     p(1, 6, '#307a74', 10, 1); p(2, 7, '#7ad0c8', 1, 7); p(1, 15, '#307a74', 10, 1);
     p(4, 9, '#fff', 2, 1); p(7, 9, '#fff', 2, 1); p(4, 10, '#fff', 5, 1); p(5, 11, '#fff', 3, 1); p(6, 12, '#fff');  // heart
   }
-  // a tin of biscuits with the lid off (22x20), happy days only
+  // a tin of biscuits with the lid off (22x20); no longer drawn on the desk, kept on sprites
   function biscuits(p) {
     p(2, 0, C.O, 9, 7); p(3, 1, '#e0a860', 7, 6); p(4, 2, '#b8803a'); p(7, 4, '#b8803a'); p(8, 2, '#b8803a');       // a ginger nut
     p(11, 1, C.O, 9, 6); p(12, 2, '#6a3a20', 7, 5); p(13, 2, C.P1, 5, 1);                          // a bourbon
@@ -433,7 +432,6 @@
       // middle row
       foot(p, L.clipboard, 32, 2); at(clipboard, L.clipboard);
       foot(p, L.book, 34, 3); at(book, L.book);
-      if (st.mood === 'happy') { p(L.biscuits.x + 3, L.biscuits.y + L.biscuits.h - 1, SHADOW, 20, 1); at(biscuits, L.biscuits); }
       // front row
       p(L.ledger.x + 2, L.ledger.y + L.ledger.h, SHADOW, L.ledger.w, 1); ledger(pen(ctx, L.ledger.x, L.ledger.y));
       p(L.stand.x + 2, L.stand.y + L.stand.h, SHADOW, L.stand.w, 1); at(stand, L.stand, L.stand.w);
@@ -472,7 +470,6 @@
     add('intray', L.intray);
     if (st.envelope) add('envelope', { x: L.envelope.x - 1, y: L.envelope.y, w: L.envelope.w + 2, h: 17 });
     add('outtray', L.outtray);
-    if (st.mood === 'happy') add('biscuits', { x: L.biscuits.x, y: L.biscuits.y - 1, w: L.biscuits.w + 1, h: L.biscuits.h + 1 });
     const own = ownedIn(st);
     if (own.includes('adder')) add('adder', L.adder);
     if (own.includes('lens')) add('lens', { x: L.lens.x - 3, y: L.lens.y - 2, w: L.lens.w + 6, h: 16 });

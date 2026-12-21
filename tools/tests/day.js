@@ -136,7 +136,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await shot('28_new_boss_reads_reference');
   await pg.mouse.click(195, 400); await pg.waitForTimeout(500);
   console.log('new job', await pg.evaluate(() => ({day:__ax.S.day, sec:__ax.S.sec, ref:__ax.S.ref, runs:__ax.S.runs})));
-  // evicted: a third red evening in a row ends the run (house on the fired screen), and the next job starts with cashStart
+  // evicted: a third red evening in a row ends the run (house on the fired screen), and the next job starts with cashAfterEvict (0); the board shows it
   await pg.evaluate(() => { const S = __ax.S; S.redDays = 2; S.cash = -40; S.clock = 1019.5; });
   await pg.waitForSelector('.ledger', {timeout:3000}); await pg.waitForTimeout(400); await shot('29_red_day_sheet');
   await pg.click('.ledger .go'); await pg.waitForSelector('.eve'); await pg.waitForTimeout(1300); await shot('30_red_evening');
@@ -144,7 +144,8 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await pg.click('.eve .go'); await pg.waitForTimeout(800); await shot('31_evicted');
   want(await pg.evaluate(() => __ax.S.evicted && __ax.S.phase == 'fired') && await pg.$('.refc.evict'), 'not evicted');
   await pg.click('.boxb'); await pg.waitForTimeout(500);
-  want(await pg.evaluate(n => __ax.S.cash == n && !__ax.S.evicted && __ax.S.redDays == 0, NB.cashStart), 'eviction did not reset the purse');
+  await shot('31b_board_after_eviction');
+  want(await pg.evaluate(n => __ax.S.cash == n && !__ax.S.evicted && __ax.S.redDays == 0 && (document.querySelector('.cchip .cv') || {}).textContent == String(n), NB.cashAfterEvict), 'eviction did not empty the purse');
   await pg.click('.ad:not(.locked)'); await pg.waitForTimeout(300); await pg.click('.apply'); await pg.waitForTimeout(1300); await pg.mouse.click(195, 400); await pg.waitForTimeout(500);
   // skip costs: skip the heat tonight -> frost on the window tomorrow, par x coldPar, and tomorrow's heat comes back x2, locked
   const toEvening = async () => { await pg.evaluate(() => { __ax.S.clock = 1019.5; }); await pg.waitForSelector('.ledger', {timeout:3000}); await pg.waitForTimeout(300); await pg.click('.ledger .go'); await pg.waitForSelector('.eve'); await pg.waitForTimeout(1300); };
@@ -211,7 +212,7 @@ const URL = process.env.URL || 'http://localhost:8766/';
   want(sb.every(r => r[0] >= 44 && r[1] >= 44 && r[2] <= 390), 'tool tap targets ' + JSON.stringify(sb));
   await pg.click('.strip .pk.lens'); await pg.waitForTimeout(150);
   want(await pg.$('.card.aim') && await pg.$('.pk.lens.on'), 'lens does not aim'); await shot('51_lens_aim');
-  await pg.click('.z[data-c="sum"]'); await pg.waitForTimeout(500); await shot('52_lens_red');
+  await pg.click('.z[data-c="sum"]'); await pg.waitForTimeout(500); await shot('52_lens_amber');
   const lz = await pg.evaluate(() => ({bad:!!document.querySelector('.z.sum.lbad'), lit:document.querySelectorAll('.z.lok,.z.lbad').length, fl:!!document.querySelector('.z.fl'), used:!!document.querySelector('.pk.lens.used'), day:__ax.S.lensDay == __ax.S.day, can:__ax.G.canLens(__ax.S)}));
   want(lz.bad && lz.lit == 1 && !lz.fl && lz.used && lz.day && !lz.can, 'lens zone ' + JSON.stringify(lz));
   await pg.click('.strip .pk.lens'); await pg.waitForTimeout(450); await pg.click('.z[data-c="names"]'); await pg.waitForTimeout(150);
@@ -228,6 +229,22 @@ const URL = process.env.URL || 'http://localhost:8766/';
   if (!await pg.evaluate(() => !!__ax.ui.card)) { await pg.evaluate(() => { __ax.G.open(__ax.S); __ax.openCard(); }); } await cardIdle();
   want(await pg.$('.pk.lens.used') && !await pg.$('.z.lok,.z.lbad,.z.sum .tape'), 'next card: lens not spent or old marks kept');
   await shot('54_lens_spent');
+  // evicted with three items: the box opens the keep-one pick (owned items, tap one, tick); only that one goes to the next job
+  await pg.evaluate(() => { const S = __ax.S; S.owned = ['heater', 'mug', 'photo']; S.pending = []; S.redDays = 2; S.cash = -40; S.clock = 1019.5; });
+  await pg.waitForSelector('.ledger', {timeout:4000}); await pg.waitForTimeout(400); await tours(null, 4, 800); await pg.click('.ledger .go'); await pg.waitForSelector('.eve'); await pg.waitForTimeout(1300);
+  await tours(null, 8, 800); if (await pg.$('.shop')) await pg.click('.shop .back');
+  await pg.click('.eve .go'); await pg.waitForTimeout(800);
+  want(await pg.evaluate(() => __ax.S.evicted && __ax.S.keepPick && __ax.S.owned.length == 3), 'no keep pick after eviction');
+  await pg.click('.boxb'); await pg.waitForTimeout(500); await shot('60_keep_pick');
+  want(await pg.$$eval('.keep .scard', e => e.length) == 3 && await pg.$('.keep .kok:disabled'), 'keep pick cards');
+  await pg.click('.keep .scard[data-id="mug"]'); await pg.waitForTimeout(200); await shot('61_keep_picked');
+  await pg.click('.keep .kok'); await pg.waitForTimeout(600); await shot('62_board_after_keep');
+  want(await pg.evaluate(() => __ax.S.owned.join() == 'mug' && !__ax.S.keepPick && __ax.S.phase == 'board') && !await pg.$('.keep') && await pg.$('.board'), 'keep one: ' + await pg.evaluate(() => JSON.stringify({o:__ax.S.owned, p:__ax.S.phase})));
+  await tours(null, 3); if (await pg.$('.apply')) await pg.mouse.click(195, 30); await pg.waitForTimeout(300); await tours(null, 3, 600);
+  await pg.click('.ad:not(.locked)'); await pg.waitForTimeout(300); await pg.click('.apply'); await pg.waitForTimeout(1300); await pg.mouse.click(195, 400); await pg.waitForTimeout(400); await tours(null, 8, 800);
+  if (await pg.evaluate(() => !!__ax.ui.card)) { await pg.click('.grab'); await pg.waitForTimeout(400); }
+  await shot('63_desk_kept_mug');
+  want(await pg.evaluate(() => { const o = __ax.S && __ax.S.owned; return o && o.join() == 'mug' && !!__ax.sceneRect('mug') && !__ax.sceneRect('adder'); }), 'next desk does not show only the kept mug');
   console.log('checks failed', fail.length, fail);
   console.log('console errors', errs.length, errs.slice(0, 10));
   await b.close();

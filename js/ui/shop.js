@@ -101,11 +101,9 @@ function shop(onBuy, still) {
   mark(); host.appendChild(el); if (eve) eve.style.visibility = 'hidden'; sfx('paper');
 }
 
-// the evening sheet's shop button: shows once something is affordable, then every evening after; the `shop` tour the first time
+// the evening sheet's shop button: every evening (not on a fired day); the `shop` tour the first time
 function shopBtn(p, onBuy) {
   if (!G.SHOP || p.fired) return null;
-  const low = Math.min(...G.SHOP.map(x => x.price));
-  if (!X.S.tours.shop && p.after < low) return null;
   const b = btn('shopb', ''); b.appendChild(shopIco(34));
   b.open = still => shop(onBuy, still); b.onclick = () => { if (!ui.tour) b.open(); };
   if (!X.S.tours.shop) { const go = () => { if (!b.isConnected) return; if (ui.tour || !X.S.tours.evening) return setTimeout(go, 300); X.tour('shop'); }; setTimeout(go, 900); }
@@ -126,5 +124,22 @@ function ownRect(id) {
   const l = O && O.L && (O.L[id] || (id == 'lens' && O.L.pens)); return l ? {x:l.x * SC, y:l.y * SC, w:l.w * SC, h:l.h * SC} : null;
 }
 
-Object.assign(X, {shop, shopBtn, itemIco, effIco, itemTours, ownRect});
+// ---------- evicted: keep one item (G.keepOne); the owned items as cards, tap one, then the tick ----------
+function keepPick(done) {
+  if (ov.querySelector('.keep')) return;
+  const el = $('<div class="sg"></div>', 'shop keep drop'), sg = el.querySelector('.sg'), ok = btn('sbuy kok', ''); ok.appendChild(X.mIco('ico_tick', 40)); ok.disabled = true;
+  let pk = null;
+  (X.S.owned || []).forEach(id => {
+    const it = G.item(id); if (!it) return;
+    const d = $('<span class="si"></span><span class="se"></span>', 'scard'); d.dataset.id = id;
+    d.querySelector('.si').appendChild(itemIco(id, 52)); d.querySelector('.se').appendChild(effIco(it, 22));
+    d.onclick = () => { if (ui.tour) return; pk = id; sg.querySelectorAll('.scard').forEach(c => c.classList.toggle('got', c == d)); ok.disabled = false; sfx('tk'); };
+    sg.appendChild(d);
+  });
+  ok.onclick = () => { if (!pk || !G.keepOne(X.S, pk)) return; sfx('coin'); G.save(X.S); dm.remove(); done(); };
+  el.appendChild(ok);
+  const dm = $('', 'dim'); dm.appendChild(el); ov.appendChild(dm); sfx('paper');
+}
+
+Object.assign(X, {keepPick, shop, shopBtn, itemIco, effIco, itemTours, ownRect});
 })();

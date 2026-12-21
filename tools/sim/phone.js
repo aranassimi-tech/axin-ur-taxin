@@ -55,12 +55,22 @@ const MD = {cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fine
 for (const k in MD) if (!(k in N)) N[k] = MD[k];   // fills only keys the game lacks (the mirror reads them; NO= can override them)
 if (process.env.NO) { const o = JSON.parse(process.env.NO); if (o.refuse) o.refuse = Object.assign({}, N.refuse, o.refuse); Object.assign(N, o); }
 const REALMONEY = typeof L.payDay == 'function' && process.env.MONEY != 'mirror';
+// Tuning try for bend pay before the game has it: NO='{"payBend":0}' pays bends payBend instead of payPer. If L.payFor doesn't
+// read N.payBend yet, this shim moves the difference off the returns row (keeping pay >= 0) so the real game can be tried.
+if ('payBend' in N && typeof L.payFor == 'function' && !/payBend/.test(String(L.payFor))) { const pf = L.payFor;
+  L.payFor = function (S, lg, fired) { const rows = pf.apply(this, arguments); if (fired || !lg) return rows;
+    const bends = lg.rows.filter(r => r.out == 'bend').length, cut = bends * (N.payPer - N.payBend); if (!cut) return rows;
+    const ret = rows.find(r => r.k == 'returns'); if (ret) ret.amt -= cut;
+    const pay = rows.filter(r => ['wage', 'returns', 'clean', 'dock'].includes(r.k)), tot = pay.reduce((t, r) => t + r.amt, 0), dk = rows.find(r => r.k == 'dock');
+    if (tot < 0 && dk) dk.amt -= tot;   // pay never below 0
+    return rows.filter(r => r.amt || r.skip); }; }
 console.log('money:', REALMONEY ? 'real game (L.payDay, S.cash)' : 'MIRROR of the spec (' + (typeof L.payDay == 'function' ? 'MONEY=mirror' : 'L.payDay not in the game yet') + ')');
 // One money day by the spec: pay (wage + returns + clean - docked, floored at 0, none when fired) - fines landed today - bills.
 function mirrorDay(S, lg, fired, skip) {
   skip = skip || {};
   const ok = lg.rows.filter(r => r.out == 'ok' || r.out == 'refuse' || r.out == 'bend').length;
-  const pay = fired ? 0 : Math.max(0, N.wage + N.payPer * ok - N.payDock * lg.mis + (lg.clean ? N.payClean : 0));
+  const bends = 'payBend' in N ? lg.rows.filter(r => r.out == 'bend').length : 0;
+  const pay = fired ? 0 : Math.max(0, N.wage + N.payPer * (ok - bends) + (N.payBend || 0) * bends - N.payDock * lg.mis + (lg.clean ? N.payClean : 0));
   const fines = S.audits.filter(a => a.landed == S.day).reduce((t, a) => t + (a.own ? N.fineOwn : N.fine), 0);
   return pay - fines - (skip.food ? 0 : N.billFood) - (skip.cat ? 0 : N.billCat) - (skip.heat ? 0 : N.billHeat) - (S.day % N.rentEvery == 0 ? N.billRent : 0);
 }
@@ -148,8 +158,9 @@ function run(p, ref) {
     if (real) { for (const k in skip) L.skipBill(S, k); R.cash = S.cash; } else R.cash += mirrorDay(S, fired ? NOLG : lg, fired, skip);
     R.cashd[S.day] = R.cash; R.minc = Math.min(R.minc, R.cash);
     R.red = R.cash < 0 ? R.red + 1 : 0;   // a fired day's purse counts as an evening too (as in the game)
-    if (realEv) { if (!fired) L.evening(S); if (S.redDays !== (R.red >= N.redMax ? 0 : R.red)) R.redMis++; if (S.evicted) R.evicted = S.day; }
-    else if (R.red >= N.redMax) R.evicted = S.day;
+    const ev = R.red >= N.redMax && !fired;   // a firing on a red evening is a plain firing; the streak carries on
+    if (realEv) { if (!fired) L.evening(S); if (S.redDays !== (ev ? 0 : R.red)) R.redMis++; if (S.evicted) R.evicted = S.day; }
+    else if (ev) R.evicted = S.day;
   };
   let lastCause = null;
   while (S.day <= DAYS) {

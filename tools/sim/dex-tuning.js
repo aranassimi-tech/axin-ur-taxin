@@ -10,7 +10,7 @@ const BASE = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, s
  dayBonus:5, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
  par:60, parPer:16, slowStep:40, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:250, badP:.45, startAudits:3, maxAudits:10, refClean:3, refillAt:3, refillN:3,
  // Pay and bills (mirrors N, 21 Dec 2026: daily rent, evicted after redMax red evenings; not modelled here: tools/sim/phone.js runs the real money code)
- cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:11, rentEvery:1, redMax:3};
+ cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:10, rentEvery:1, redMax:3, cashAfterEvict:0};
 const CHECKS = d => d >= 4 ? 5 : d >= 3 ? 4 : d >= 2 ? 3 : 2;
 const RUNS = +process.argv[2] || 4000;
 const N = Object.assign({}, BASE, JSON.parse(process.argv[3] || '{}'));

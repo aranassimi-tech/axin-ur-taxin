@@ -2,7 +2,7 @@
 // ---- interface (the UI, art and sim files build against this) ----
 // L.SHOP            [{id, price, eff}] in shelf order: heater 15, mug 25, photo 30, cactus 40, lens 50, adder 60 (price reads N.shop live).
 //                   eff = the effect glyph key: heater 'bill', mug 'clock', photo 'sec', cactus 'mood', lens 'eye', adder 'sum'.
-//                   Sprite names (Mira, js/art.js): item `shop_<id>`, glyph `eff_<eff>`, shop icon `ico_shop`, buy button `ico_cart`.
+//                   Sprites (Mira): the item AX.OFFICE2.item(ctx, id, x, y) (size AX.OFFICE2.L[id]), its effect icon ico_<id>, shop icon ico_shop, buy ico_cart.
 // L.item(id)        the SHOP entry or null.
 // L.owns(S, id)     true when the item is on the desk (in S.owned): its effect works. Bought tonight = not yet.
 // L.has(S, id)      owned or bought tonight (pending): the shop card shows a tick.
@@ -14,11 +14,16 @@
 // L.canLens(S)      lens owned, not used today (S.lensDay != S.day), a card open in work time.
 // L.lens(S, zone)   zone = check id ('sum') or zone index 0-4 of S.cur; returns 'ok' | 'bad' (null when canLens is false);
 //                   uses today's charge and keeps the answer in S.lensHit = {id: audit id, c: check id, r: 'ok'|'bad'} (light it while S.cur.id == id).
+// L.keepOne(S, id) after an eviction (Director: "Keep one"): keeps the one picked item, the rest are lost. Valid only while S.keepPick
+//                   (evicted, before the next job) and id is in S.owned; sets S.owned = [id], S.keepPick = false; returns true/false.
+//                   On eviction S.owned holds every item (pending merged) so the pick can list them; with one item it is kept at once (no pick).
+//                   Leaving for the job board with the pick still due (L.fresh) keeps nothing.
 // L.tape(S, a)      the true total of a's sum zone (a defaults to S.cur; refund lines taken off); null without the adder or a card.
 // Effects (hooks, all numbers in N): heater -> L.billsFor heat N.heaterBill; mug -> L.tick runs ms / N.mugSlow; photo -> +N.photoSec security
 //   each morning after the letters, not after a catSad night (js/game/day.js); cactus -> L.moodW in nextDay.
 // Save fields (v:2, js/game/save.js defaults for old saves): S.owned [] (ids on the desk, unique, shelf order), S.pending [] (bought tonight),
-//   S.lensDay 0, S.lensHit null. A firing keeps owned + pending (L.fresh carries them; the box shows them); an eviction clears both.
+//   S.lensDay 0, S.lensHit null, S.keepPick false. A firing keeps owned + pending (L.fresh carries them; the box shows them);
+//   an eviction keeps one item at most, by L.keepOne (or the only one).
 // The desk: pass S.owned to AX.OFFICE2.draw as st.owned.
 (function (G) {
 const AX = G.AX, L = AX.G, {N, MOOD_W} = L;
@@ -55,15 +60,23 @@ const bills = L.billsFor;
 L.billsFor = S => { const rs = bills(S); if (L.owns(S, 'heater')) rs.forEach(r => { if (r.k == 'heat') r.amt = -r.n * N.heaterBill; }); return rs.filter(r => r.amt); };
 const tick = L.tick;
 L.tick = (S, ms) => tick(S, L.owns(S, 'mug') ? ms / N.mugSlow : ms);
-// bought last night -> on the desk this morning; an eviction (third red evening, in L.evening) loses everything
+// bought last night -> on the desk this morning; an eviction (third red evening, in L.evening) keeps one item, picked with L.keepOne
 const next = L.nextDay;
 L.nextDay = function (S) { L.place(S); S.lensHit = null; return next.apply(this, arguments); };
 const eve = L.evening;
-L.evening = function (S) { const r = eve.apply(this, arguments); if (r) { S.owned = []; S.pending = []; } return r; };
+L.evening = function (S) { const r = eve.apply(this, arguments);
+  if (r) { L.place(S); S.keepPick = S.owned.length > 1; }
+  return r; };
+L.keepOne = function (S, id) {
+  if (!S || !S.keepPick || !S.evicted || S.phase != 'fired' || !L.owns(S, id)) return false;
+  S.owned = [id]; S.pending = []; S.keepPick = false;
+  return true;
+};
 const fresh = L.fresh;
 L.fresh = function (old) {
   const S = fresh.apply(this, arguments);
-  S.owned = old && !old.evicted ? order((old.owned || []).concat(old.pending || [])) : []; S.pending = []; S.lensDay = 0; S.lensHit = null;
+  const o = old ? order((old.owned || []).concat(old.pending || [])) : [];
+  S.owned = !old ? [] : !old.evicted ? o : old.keepPick ? [] : o.slice(0, 1); S.pending = []; S.lensDay = 0; S.lensHit = null; S.keepPick = false;
   return S;
 };
 })(typeof window != 'undefined' ? window : globalThis);

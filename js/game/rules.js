@@ -13,14 +13,16 @@ const AX = G.AX = G.AX || {};
 // sumRamp: easy sums first (2 lines of 1-5), 3 one-digit lines from day 3, two-digit from day 5 (sum_big), up to 4 lines from day 7.
 // Private taxpayers (js/game/people.js): nobody comes back inside seenDays; a generated pool of `pool` people; a named regular with chance regP per return, at most regPerDay a day.
 const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slowPer:-1, slowCap:-3, unfinished:-2, unfinishedCap:-7,
- dayBonus:5, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
+ dayBonus:5, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-18, happyAuditMult:1, ownUp:-9,
  par:60, parPer:16, slowStep:40, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:250, badP:.45, startAudits:3, maxAudits:10, refClean:3,
  refillAt:3, refillN:3, twoP:.3, twoDay:10, revP:.3, revDay:6, newTrickW:2,
  seenDays:10, pool:400, regP:.1, regPerDay:1,
  // Pay and bills (docs/game-design.md, Gus): the purse starts at cashStart; pay = wage + payPer a good return + payClean a clean day - payDock a mistake (floored at 0);
  // fine (fineOwn if owned up) per letter that landed today; bills every evening (heat, food, cat food can be skipped), rent every rentEvery days (Director: daily).
  // Evicted (game over) after redMax evenings in a row ending below 0.
- cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:11, rentEvery:1, redMax:3,
+ cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:10, rentEvery:1, redMax:3,
+ // Director (build 22): the job after an eviction starts with cashAfterEvict coins (a new game: cashStart); fired on a third red evening = plain firing, the streak carries on.
+ cashAfterEvict:0,
  // Skip costs (Gus): a bill skipped yesterday comes back skipBack times, locked; skipped heat = cold (par x coldPar), food = hungry, cat food = catSad (security the next morning).
  skipBack:2, coldPar:.85, hungrySec:-3, catSadSec:-1,
  // Shop (Gus, "Shop and desk power-ups"): prices; heater = heat bill heaterBill; mug = work clock mugSlow times slower; photo = +photoSec security each morning (not after catSad);

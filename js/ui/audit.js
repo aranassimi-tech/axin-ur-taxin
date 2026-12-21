@@ -96,13 +96,13 @@ function strip(el) {
 const owns = id => !!(G.owns && X.S && G.owns(X.S, id));
 // the item as Mira draws it on the desk (AX.OFFICE2.item, size in AX.OFFICE2.L), else her icon (ico_<id>), else a small code glyph
 const art = (id, mw, mh, fb) => { const O = AX.OFFICE2, z = O && O.item && O.L && O.L[id];
-  if (z) { const c = document.createElement('canvas'), k = Math.max(1, Math.floor(Math.min(mw / z.w, mh / z.h))); c.width = z.w; c.height = z.h; c.className = 'ic'; c.style.width = z.w * k + 'px'; c.style.height = z.h * k + 'px'; O.item(c.getContext('2d'), id, 0, 0); return c; }
+  if (z) { const c = document.createElement('canvas'), f = Math.min(mw / z.w, mh / z.h), k = f >= 2 ? Math.floor(f) : Math.max(1, f); c.width = z.w; c.height = z.h; c.className = 'ic'; c.style.width = z.w * k + 'px'; c.style.height = z.h * k + 'px'; O.item(c.getContext('2d'), id, 0, 0); return c; }
   return has('ico_' + id) ? icoFit('ico_' + id, mw, mh) : fb(); };
 const glyph = (m, col, k) => { const c = document.createElement('canvas'); c.width = m[0].length; c.height = m.length; c.className = 'ic'; c.style.width = c.width * k + 'px'; c.style.height = c.height * k + 'px';
   const g = c.getContext('2d'); m.forEach((r, y) => [...r].forEach((ch, x) => { if (col[ch]) { g.fillStyle = col[ch]; g.fillRect(x, y, 1, 1); } })); return c; };
 const LENS = ['..####....', '.#oooo#...', '#oowooo#..', '#owoooo#..', '#oooooo#..', '#oooooo#..', '.#oooo#...', '..####h...', '.......hh.', '........hh'];
 const ADD = ['.pp.......', '.pp.......', '########..', '#gggggg#..', '#g#g#g##..', '#gggggg#..', '#g#g#rr#..', '########..'];
-const lensIco = k => art('lens', 10 * k, 10 * k, () => glyph(LENS, {'#':'#2b1d10', o:'#bfe3ea', w:'#fff', h:'#8a5a1a'}, k));
+const lensIco = k => art('lens', 13 * k - 1, 10 * k, () => glyph(LENS, {'#':'#2b1d10', o:'#bfe3ea', w:'#fff', h:'#8a5a1a'}, k));
 const addIco = k => art('adder', 11 * k, 12 * k, () => glyph(ADD, {'#':'#2b1d10', g:'#e8dcc0', p:'#fff', r:'#c0392b'}, k));
 const lensOk = () => !!(G.canLens && G.canLens(X.S));
 function aimOff(el) { ui.aim = null; if (!el) return; el.classList.remove('aim'); const k = el.querySelector('.pk.lens'); if (k) k.classList.remove('on'); }

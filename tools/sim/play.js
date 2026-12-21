@@ -22,7 +22,8 @@ if (MONEY) { const pd = L.payDay; L.payDay = function (S, fired) { const before 
     prevSkip.set(S.purse, before && before.run === S.purse.run && before.day === S.purse.day - 1 ? before.rows.filter(x => x.skip).map(x => x.k) : []); }
   return r; }; }
 // Eviction (Director, 21 Dec 2026): L.evening(S) counts each purse once; N.redMax evenings in a row ending below 0 evict
-// (S.evicted, S.fired, phase 'fired'; no bad reference; the job board then starts again at cashStart with redDays 0).
+// (S.evicted, S.fired, phase 'fired'; no bad reference; the job board then starts again at cashAfterEvict with redDays 0).
+// Fired on what would be the third red evening: a plain firing, and the streak carries into the next job (Director, build 22).
 // The wrapper keeps its own streak and checks the game evicts exactly when it reaches redMax, never before.
 const EVICT = MONEY && typeof L.evening == 'function', SKIP = typeof L.skipBill == 'function';
 const BILL = {heat:'billHeat', food:'billFood', cat:'billCat'};
@@ -30,7 +31,7 @@ const BILL = {heat:'billHeat', food:'billFood', cat:'billCat'};
 const SHOP = typeof L.buy == 'function', IDS = SHOP ? L.SHOP.map(x => x.id) : [];
 const heatAt = new WeakMap();   // purse -> heater owned when it was built (an eviction clears S.owned before the purse is checked)
 const bv = (S, k) => k === 'heat' && heatAt.get(S.purse) ? N.heaterBill : N[BILL[k]];
-let buyN = 0, lensN = 0;
+let buyN = 0, lensN = 0, keepN = 0;
 function shopChk(S, where) {
   if (!SHOP) return;
   const o = S.owned, pd = S.pending;
@@ -39,9 +40,9 @@ function shopChk(S, where) {
 }
 let red = 0, evN = 0, skipN = 0;
 if (EVICT) { const ev = L.evening; L.evening = function (S) { const p = S.purse, counts = !!(p && !p.counted && p.run === S.runs && p.day === S.day);
-  const exp = counts ? (p.after < 0 ? red + 1 : 0) : red, r = ev.apply(this, arguments);
+  const exp = counts ? (p.after < 0 ? red + 1 : 0) : red, was = !!S.fired, r = ev.apply(this, arguments);
   if (!counts && r) err('evening evicted without counting a purse');
-  if (counts) { if (!!r !== exp >= N.redMax) err('evening d' + S.day + ': evicted ' + r + ' after ' + exp + ' red evenings in a row');
+  if (counts) { if (!!r !== (exp >= N.redMax && !was)) err('evening d' + S.day + ': evicted ' + r + ' after ' + exp + ' red evenings in a row');
     if (r && !S.evicted) err('evicted but S.evicted not set');
     if (S.redDays !== (r ? 0 : exp)) err('redDays ' + S.redDays + ' vs ' + exp);
     red = r ? 0 : exp; if (r) evN++; }
@@ -124,14 +125,20 @@ function run(p, days) {
       if (evicted && S.phase !== 'fired') err('evicted, phase ' + S.phase);
       if (SKIP && L.skipBill(S, 'heat')) err('skipBill worked after the evening was counted / on a fired day');
       if (evicted && worked && !!S.badRef.auditor !== refAtLedger) err('eviction changed the bad reference');
-      if (SHOP && evicted && (S.owned.length || S.pending.length)) err('evicted but still owns ' + S.owned + ' / ' + S.pending);
-      const had = SHOP ? IDS.filter(id => L.has(S, id)) : [];
+      // eviction (Director: "Keep one"): every item is listed (pending merged), a pick is due when there are two or more; one survives, only by the pick
+      let had = SHOP ? IDS.filter(id => L.has(S, id)) : [], kept = had;
+      if (SHOP && !evicted && (S.keepPick || L.keepOne(S, had[0]))) err('keep pick on a firing');
+      if (SHOP && evicted) { if (S.pending.length || !!S.keepPick !== had.length > 1) err('evicted: pending ' + S.pending + ' keepPick ' + S.keepPick + ' items ' + had);
+        if (L.keepOne(S, 'rocket') || (had.length > 1 && L.keepOne(S, IDS.find(id => !had.includes(id)) || 'rocket'))) err('keepOne took an item not owned');
+        if (had.length > 1) { if (Math.random() < .2) kept = [];   // leaves without picking: nothing kept
+          else { const k = pick(had); if (!L.keepOne(S, k) || S.owned.join() !== k || S.keepPick || L.keepOne(S, had[0])) err('keepOne ' + k + ' -> ' + S.owned); kept = [k]; keepN++; } }
+        else if (had.length && L.keepOne(S, had[0])) err('keepOne with a single item'); }
       const cash = S.cash, rd = S.redDays; fired++; firstFire = firstFire || played; off += S.day; S = L.toBoard(S);
       if (MONEY && S.purse !== null) err('purse across firing');
-      if (SHOP && (S.owned.join() !== (evicted ? '' : had.join()) || S.pending.length)) err((evicted ? 'eviction kept ' : 'firing lost ') + 'items ' + had + ' -> ' + S.owned);
+      if (SHOP && (S.owned.join() !== kept.join() || S.pending.length || S.keepPick)) err((evicted ? 'eviction kept ' : 'firing lost ') + 'items ' + had + ' / ' + kept + ' -> ' + S.owned);
       if (MONEY && !evicted && S.cash !== cash) err('cash across firing ' + cash + ' -> ' + S.cash);
       if (EVICT && !evicted && S.redDays !== rd) err('redDays across firing ' + rd + ' -> ' + S.redDays);
-      if (evicted && (S.cash !== N.cashStart || S.redDays !== 0 || S.evicted)) err('after eviction cash ' + S.cash + ' redDays ' + S.redDays + ' evicted ' + S.evicted);
+      if (evicted && (S.cash !== N.cashAfterEvict || S.redDays !== 0 || S.evicted)) err('after eviction cash ' + S.cash + ' redDays ' + S.redDays + ' evicted ' + S.evicted);
       if (S.phase !== 'board' || (!evicted && !S.badRef.auditor)) err('board / bad reference after firing');
       const hadRef = !!S.badRef.auditor;
       L.hire(S, 'auditor'); if (S.ref.on !== hadRef) err('ref flag ' + S.ref.on + ' vs bad reference ' + hadRef); if (S.sec !== (hadRef ? N.refStart : N.start) + (SHOP && L.owns(S, 'photo') ? N.photoSec : 0)) err('ref start ' + S.sec); continue;
@@ -274,15 +281,16 @@ if (SHOP) { built = null;
     U.lensDay = 0; if (L.lens(U, 2) !== 'bad' || U.lensHit.r !== 'bad') err('lens sum by index');
     if (L.tape(U) !== z.lines.reduce((t, l) => t + (l.r ? -l.v : l.v), 0)) err('tape');
     U.lensDay = 0; U.cur = null; if (L.canLens(U)) err('lens without a card'); U.owned = []; U.cur = a; if (L.canLens(U) || L.tape(U) !== null) err('lens/tape not owned'); }
-  // eviction clears, old saves get defaults
-  const E = L.fresh(null); E.owned = ['mug']; E.evicted = true; if (L.fresh(E).owned.length) err('fresh after eviction kept items');
+  // eviction keeps one item (picked, or the only one), old saves get defaults
+  { const E = L.fresh(null); E.owned = ['mug']; E.evicted = true; if (L.fresh(E).owned.join() !== 'mug') err('fresh after eviction, only item ' + L.fresh(E).owned);
+    E.owned = ['mug', 'lens']; E.keepPick = true; if (L.fresh(E).owned.length) err('fresh after eviction without a pick kept items'); }
   const F = L.fresh(null); F.owned = ['mug']; F.pending = ['heater']; if (L.fresh(F).owned.join() !== 'heater,mug') err('fresh after firing ' + L.fresh(F).owned);
   const store = {}; global.localStorage = {getItem:k => store[k], setItem:(k, v) => store[k] = v, removeItem:k => delete store[k]};
   const V = L.fresh(null); L.hire(V, 'auditor'); const raw = JSON.parse(JSON.stringify(V)); delete raw.owned; delete raw.pending; delete raw.lensDay; delete raw.lensHit; store.axin_save = JSON.stringify(raw);
   const V2 = L.load(); if (!V2 || V2.owned.length || V2.pending.length || V2.lensDay !== 0) err('old save shop defaults ' + JSON.stringify(V2 && [V2.owned, V2.pending, V2.lensDay]));
   raw.owned = ['mug', 'mug', 'rocket', 'heater']; store.axin_save = JSON.stringify(raw); const V3 = L.load(); if (!V3 || V3.owned.join() !== 'heater,mug') err('save owned cleanup ' + (V3 && V3.owned));
   delete global.localStorage;
-  console.log('shop: ' + buyN + ' buys, ' + lensN + ' lens uses checked');
+  console.log('shop: ' + buyN + ' buys, ' + lensN + ' lens uses, ' + keepN + ' keep-one picks checked');
 }
 if (MONEY) console.log('money: checked' + (EVICT ? ', ' + evN + ' evictions checked' : ', eviction not in the game yet') + (SKIP ? ', ' + skipN + ' skipped bills' : ''));
 console.log('errs', errs);

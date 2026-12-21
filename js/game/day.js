@@ -9,7 +9,7 @@ L.fresh = function (old) {
     ref:{on:false, debt:0, clean:0, shown:false, cleared:false}, badRef:{}, clue:L.clues(N.start), fired:false, firedDay:0,
     tours:{}, runs:0, best:0, seed:Date.now(), seenPeople:{}, cash:N.cashStart, purse:null, redDays:0, cold:false, hungry:false, catSad:false, evicted:false};
   if (old) { S.seenPeople = {}; for (const id in old.seenPeople || {}) S.seenPeople[id] = old.seenPeople[id] - (old.day || 0);   // days carry over: the next job's day 1 is the day after
-    S.tours = old.tours || {}; S.runs = old.runs || 0; S.best = Math.max(old.best || 0, old.day || 0); S.badRef = Object.assign({}, old.badRef || {}); if (L.num(old.cash) && !old.evicted) { S.cash = old.cash; S.redDays = old.redDays || 0; } }   // evicted: start again with cashStart
+    S.tours = old.tours || {}; S.runs = old.runs || 0; S.best = Math.max(old.best || 0, old.day || 0); S.badRef = Object.assign({}, old.badRef || {}); if (old.evicted) S.cash = N.cashAfterEvict; else if (L.num(old.cash)) { S.cash = old.cash; S.redDays = old.redDays || 0; } }   // evicted: nothing left, streak over
   return S;
 };
 L.hire = function (S, id) {
@@ -179,7 +179,7 @@ L.redNext = S => { const p = S.purse, n = S.redDays || 0; return !p || p.counted
 L.evening = function (S) {
   const p = S.purse; if (!p || p.counted || p.run != S.runs || p.day != S.day) return false;
   S.redDays = L.redNext(S); p.counted = true;
-  if (S.redDays < N.redMax) return false;
+  if (S.redDays < N.redMax || S.fired) return false;   // fired that day: a plain firing, the red streak carries into the next job
   S.evicted = true; S.redDays = 0;
   if (!S.fired) { S.fired = true; S.firedDay = S.day; S.phase = 'fired'; S.cur = null; S.best = Math.max(S.best, S.day); }
   return true;

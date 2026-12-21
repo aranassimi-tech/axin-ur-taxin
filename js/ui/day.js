@@ -179,7 +179,8 @@ function fired(quiet) {
   const d = $('', 'dim fired'); d.appendChild(el);
   const bx = btn('boxb'), r = X.sceneRect('box') || {x:111, y:450, w:168, h:180};
   bx.style.cssText = `position:absolute;left:${r.x - 10}px;top:${r.y - 10}px;width:${r.w + 20}px;height:${r.h + 20}px`;
-  bx.onclick = e => { e.stopPropagation(); d.remove(); ui.modal = null; X.S = G.toBoard(X.S); G.save(X.S); X.board(); };
+  const go = () => { d.remove(); ui.modal = null; X.S = G.toBoard(X.S); G.save(X.S); X.board(); };
+  bx.onclick = e => { e.stopPropagation(); if (X.S.keepPick && X.keepPick) X.keepPick(go); else go(); };   // evicted with 2+ items: pick one to keep first
   d.appendChild(bx); ov.appendChild(d); ui.modal = d;
 }
 function refRead(done) {
