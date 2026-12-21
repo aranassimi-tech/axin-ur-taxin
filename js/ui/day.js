@@ -135,7 +135,7 @@ function evening(done) {
   b.firstChild.appendChild(mIco('ico_coin', 40));
   const mv = b.querySelector('.mv'), rd = b.querySelector('.rd'), live = () => X.S && X.S.purse == p && el.isConnected;
   // red evenings in a row so far (this one included): one dot each, out of N.redMax
-  const dots = () => { const n = G.redNext(X.S); rd.innerHTML = n ? '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(Math.max(0, N.redMax - n)) : ''; };
+  const dots = () => { const n = Math.min(N.redMax, G.redNext(X.S)); rd.innerHTML = n ? '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(Math.max(0, N.redMax - n)) : ''; };
   // the balance counts from one value to another, a coin per tick; cash when it lands, broke after it when red
   let cnt = 0, shown = p.before;
   const count = (from, to) => {
