@@ -47,56 +47,158 @@ window.AX.CONTENT = {
       flavour: 'Gardener. Ginger beard, bobble hat, muddy cheek. Runs on biscuits and good intentions.' }
   ],
 
+  // Generated private taxpayers (Wren, 20 Dec 2026): one-off faces for the first workplace, built from parts.
+  // people.first.{m,f,n}: first names (m, f, gender-neutral), each 7 letters or fewer.
+  // people.last: surnames, each 9 letters or fewer. So "Title First Last" stays at 22 characters or fewer.
+  // people.titles.{m,f,n}: put in front on about 1 name in 3 (n can also take none).
+  // people.quirks.{employed,self,retired}: one line under the name, 40 characters or fewer, no he/she
+  // (the name and face are random). The quirk hints at what turns up on the ledger.
+  people: {
+    first: {
+      m: ['Arlo', 'Bertie', 'Cyril', 'Dev', 'Emeka', 'Felix', 'Hamish', 'Idris', 'Jasper', 'Kofi',
+          'Lars', 'Milo', 'Nils', 'Omar', 'Percy', 'Rafi', 'Stan', 'Tariq', 'Ulf', 'Vikram',
+          'Wilf', 'Yusuf', 'Alfie', 'Barney', 'Clem', 'Dmitri', 'Errol', 'Frank', 'Gideon', 'Hugo',
+          'Ivo', 'Jonty', 'Kwame', 'Len', 'Malik', 'Ossie', 'Pavel', 'Reggie', 'Sanjay', 'Teddy',
+          'Viktor', 'Walt', 'Arjun', 'Cedric', 'Desmond', 'Elmer', 'Fergus', 'Gareth', 'Hiro', 'Ilya',
+          'Kenji', 'Leon', 'Mateo', 'Neville', 'Oscar', 'Piotr', 'Rufus', 'Sven', 'Wendell', 'Yosef',
+          'Basil', 'Carlos', 'Duncan', 'Enzo', 'Godfrey', 'Harold', 'Ivan', 'Linus', 'Norman', 'Otis'],
+      f: ['Agatha', 'Beryl', 'Cleo', 'Dina', 'Edna', 'Fatima', 'Greta', 'Hattie', 'Ingrid', 'Joy',
+          'Keiko', 'Lottie', 'Mabel', 'Nadia', 'Olive', 'Priya', 'Queenie', 'Rosa', 'Sunita', 'Tilly',
+          'Ursula', 'Vera', 'Winnie', 'Yasmin', 'Zara', 'Aoife', 'Bunty', 'Carmen', 'Delia', 'Elsa',
+          'Freya', 'Gwen', 'Hilda', 'Imani', 'Jean', 'Kirsten', 'Lena', 'Maude', 'Noor', 'Opal',
+          'Pearl', 'Ruth', 'Thea', 'Una', 'Viv', 'Wanda', 'Amara', 'Bridget', 'Cora', 'Doreen',
+          'Esme', 'Flora', 'Gloria', 'Hana', 'Ida', 'June', 'Lucia', 'Mei', 'Odette', 'Petra',
+          'Rhoda', 'Selma', 'Tamsin', 'Wilma', 'Yara', 'Zelda', 'Astrid', 'Dolly', 'Ines', 'Sadie'],
+      n: ['Alex', 'Sam', 'Robin', 'Jules', 'Kit', 'Ash', 'Remy', 'Frankie', 'Jessie', 'Morgan',
+          'Rowan', 'Sasha', 'Charlie', 'Jo', 'Nico', 'Ari', 'Billie', 'Quinn', 'Ellis', 'Dara',
+          'Femi', 'Lou', 'Laurie', 'Toni', 'Eden']
+    },
+    last: ['Abara', 'Ahmed', 'Alder', 'Ashby', 'Bakshi', 'Banerjee', 'Barrow', 'Batty', 'Beck', 'Birch',
+           'Blom', 'Bowe', 'Brannigan', 'Burrows', 'Byrne', 'Carmody', 'Castell', 'Chandra', 'Chen', 'Clegg',
+           'Coates', 'Crabbe', 'Crane', 'Cruz', 'Dabrowski', 'Dale', 'Darby', 'Delacroix', 'Dimitrov', 'Doyle',
+           'Drummond', 'Dunmore', 'Eklund', 'Ellery', 'Esposito', 'Evers', 'Fairley', 'Farouk', 'Fenwick', 'Finch',
+           'Fitch', 'Forde', 'Fosse', 'Gallo', 'Garnett', 'Gill', 'Goldberg', 'Gomez', 'Greaves', 'Grundy',
+           'Gupta', 'Haddock', 'Halloran', 'Hartley', 'Hassan', 'Hegarty', 'Holm', 'Hooper', 'Huang', 'Ingle',
+           'Iqbal', 'Jansen', 'Jarvis', 'Jeffs', 'Joshi', 'Kaur', 'Keane', 'Kemp', 'Khan', 'Kowalski',
+           'Krause', 'Kumar', 'Lacey', 'Lamb', 'Larkin', 'Lund', 'Lyle', 'Macklin', 'Maddox', 'Mahony',
+           'Malone', 'Marsh', 'Mendes', 'Moreau', 'Mossop', 'Mott', 'Nakamura', 'Nash', 'Nguyen', 'Nolan',
+           'Novak', 'Nyberg', 'Obi', 'Okafor', 'Olsen', 'Osei', 'Otway', 'Paley', 'Parfitt', 'Pearce',
+           'Pennock', 'Perez', 'Pickles', 'Plunkett', 'Popov', 'Pryce', 'Quinlan', 'Rahman', 'Rao', 'Reyes',
+           'Rhodes', 'Roskilly', 'Rossi', 'Rudd', 'Ruiz', 'Sato', 'Scully', 'Seddon', 'Shah', 'Sharma',
+           'Silva', 'Singh', 'Sorensen', 'Sparrow', 'Stubbs', 'Sugden', 'Tan', 'Thorne', 'Tilley', 'Toft',
+           'Trask', 'Tran', 'Truelove', 'Tsang', 'Ubaka', 'Underhill', 'Varga', 'Vos', 'Wade', 'Walsh',
+           'Weller', 'Whitlow', 'Wick', 'Winkle', 'Wong', 'Yates', 'Yilmaz', 'Zielinski', 'Zubair', 'Akinola',
+           'Bonney', 'Cobb', 'Conti', 'Daly', 'Diallo', 'Eze', 'Fagan', 'Grieve', 'Hobbs', 'Jaffrey',
+           'Kerr', 'Lindgren', 'Mbatha', 'Oakes', 'Pike', 'Rook', 'Strand', 'Vale', 'Webb', 'Ackroyd',
+           'Bramwell', 'Cheung', 'Dewar', 'Engel', 'Fallon', 'Gulati', 'Ivers', 'Lowry', 'Mensah', 'Nilsson',
+           'Ortiz', 'Pratt', 'Ramos'],
+    titles: { m: ['Mr.'], f: ['Ms.', 'Mrs.'], n: ['Mx.'] },
+    quirks: {
+      employed: ['Bus driver. Knows every pothole.', 'Night porter. Files at 3 a.m.', 'Dental nurse. Firm on flossing.',
+                 'Crossing patrol. Fearless.', 'Shop till. Counts very fast.', 'Office temp. Seventh desk this year.',
+                 'Postie. Has opinions on dogs.', 'Librarian. Late fines are personal.', 'Chef. Claims the good knives.',
+                 'Call centre. Your call matters.', 'Bank clerk. Wary of round sums.', 'Zookeeper. Smells faintly of llama.',
+                 'Lab tech. Labels everything.', 'Hotel cleaner. Finds a lot of socks.', 'Junior accountant. Checks our sums.',
+                 'Lifeguard. Very good posture.', 'Train guard. Always on time.', 'Florist. Ribbon costs add up.',
+                 'Bin crew. Up before the birds.', 'Shop assistant. Staff discount pro.', 'Classroom helper. Glue on every form.',
+                 'Barista. Spells names wrong.', 'Security guard. Has seen things.', 'Museum guide. Knows one great fact.',
+                 'Pharmacist. Neat handwriting, for once.'],
+      self:     ['Dog groomer. Claims the dogs.', 'Window cleaner. The ladder is family.', 'Party DJ. Morale disco, weekly.',
+                 'Piano tuner. One note, two bills.', 'Cake maker. Tasting is research.', 'Mobile hairdresser. Van of combs.',
+                 'Clown. Claims the nose. And the car.', 'Chimney sweep. Leaves smudges.', 'Taxi driver. Owns a spare taxi.',
+                 'Yoga teacher. Calm about deadlines.', 'Locksmith. Locked out of the van.', 'Ice cream van. Summer money only.',
+                 'Wedding photos. Cries every time.', 'Plumber. Bills in buckets.', 'Decorator. Expert in beige.',
+                 'Beekeeper. Pays clients in honey.', 'Pet sitter. Has eleven keys.', 'Tattoo artist. Signs with a rose.',
+                 'Busker. Paid in coins and crisps.', 'Fortune teller. Saw this coming.', 'Upholsterer. Claims the sofa.',
+                 'Food truck. Lunch counts as stock.', 'Personal trainer. Bananas, bulk.', 'Handyman. Fixes all but forms.',
+                 'Knitwear seller. Claims all the wool.'],
+      retired:  ['Grows prize marrows.', 'Retired postie. Still walks the route.', 'Bowls champion, 1987.',
+                 'Writes to the paper. Weekly.', 'Keeps hens. Each one has a name.', 'Ex-head teacher. Marks our spelling.',
+                 'Retired pilot. The cat is crew.', 'Birdwatcher. Owns three binoculars.', 'Crosswords. Pen, never pencil.',
+                 'Retired nurse. Still checks pulses.', 'Model railway. It ate the loft.', 'Bingo regular. Wins quite a lot.',
+                 'Ballroom dancer. Shoes cost a lot.', 'Ex-sailor. Ties forms in knots.', 'Bakes for the whole street.',
+                 'Jigsaws. 5,000 pieces, one lost.', 'Helps at the charity shop.', 'Retired magician. Still finds coins.',
+                 'Knits jumpers for the dog.', 'Walks a very old tortoise.', 'Ex-bank manager. Reads small print.',
+                 'Choir tenor. Hums while signing.', 'Allotment. Claims the shed.', 'Grandparent of nine. Fridge is full.',
+                 'Fishes. Has never caught a thing.']
+    }
+  },
+
   // Tax return line labels for private people (build 7 expense items): ok = plain lines, the rest are the funny ones.
   items: {
     ok: ['Printer ink', 'Work boots', 'Train ticket', 'Laptop repair', 'Desk chair',
          'Phone bill', 'Office rent', 'Seed trays', 'Flour, 25 kg', 'Hi-vis vest',
-         'Stapler (heavy duty)', 'Accounting course', 'Ladder', 'Van insurance'],
-    pets: ['Pigeon (dependent)', 'Hamster school fees', 'Goldfish, part-time', 'Cat (emotional advisor)',
-           'Dog, junior partner', 'Tortoise pension', 'Parrot (receptionist)'],
+         'Stapler (big one)', 'Accounting course', 'Ladder', 'Van insurance',
+         'Bus pass', 'Uniform', 'Name badge', 'Safety goggles', 'Tool belt', 'Union fees',
+         'Reading glasses', 'Paper, one ream', 'Envelopes', 'Postage stamps', 'Ink pad',
+         'Calculator', 'Bike repair', 'Parking permit', 'Toolbox', 'Paint, white',
+         'Brushes', 'Sewing machine', 'Gloves, work', 'Mop and bucket', 'Laptop bag',
+         'Extension lead', 'Torch', 'Kettle', 'First aid kit', 'Overalls',
+         'Spirit level', 'Notebooks', 'Pens, blue', 'Internet', 'Heating'],
+    pets: ['Pigeon (dependent)', 'Hamster tuition', 'Goldfish (temp)', 'Cat (life coach)',
+           'Dog, co-founder', 'Tortoise pension', 'Parrot (reception)',
+           'Budgie, consultant', 'Rabbit, nights', 'Ferret (security)', 'Guinea pig intern',
+           'Snail, very slow', 'Horse (work car)', 'Hen, egg division', 'Lizard, IT dept',
+           'Goat (lawn boss)', 'Gerbil, trainee', 'Stick insect, temp', 'Cat no. 2 (backup)',
+           'Llama (morale)'],
     snacks: ['Crisps (research)', 'Biscuits, bulk', 'Midnight toast', 'Emergency fudge',
-             'Brain jelly beans', 'Crackers (client use)', 'Cake, for focus'],
+             'Brain jelly beans', 'Crackers (clients)', 'Cake, for focus',
+             'Toffee, bulk', 'Scones (QA)', 'Liquorice (focus)', 'Biscuit tin, gold',
+             'Jam, three jars', 'Pastries (cough)', 'Nuts, mixed, vital', 'Doughnut fund',
+             'Teacakes, urgent', 'Cheese, aged, work', 'Sweets, petty cash', 'Popcorn (training)',
+             'Fudge, backup'],
     car: ['Car: hatchback', 'Car: estate', 'Car: the red one', 'Car: spare', 'Car: convertible',
-          'Car: for Sundays'],
+          'Car: for Sundays', 'Car: the blue one', 'Car: just in case', 'Car: for the dog',
+          'Car: vintage', 'Car: for parking', 'Car: in the garage', 'Car: borrowed?', 'Car: still a kit'],
     morale: ['Morale buns', 'Morale balloons', 'Morale nap', 'Morale karaoke', 'Morale hot tub',
-             'Team morale disco', 'Morale scented candle', 'Buns, Crumbsworth Bakery']
+             'Team morale disco', 'Morale candle', 'Crumbsworth buns',
+             'Team bouncy castle', 'Morale pony ride', 'Morale fondue', 'Morale fireworks',
+             'Morale massage', 'Morale banjo', 'Morale paddle pool', 'Morale trifle',
+             'Morale bubble wrap', 'Morale lie-in', 'Morale gnome', 'Morale yacht'],
+    // Optional plain lines that fit each return type (not used yet; lineLabel only reads the keys above).
+    employed: ['Uniform', 'Name badge', 'Bus pass', 'Train ticket', 'Work boots', 'Union fees',
+               'Safety goggles', 'Hi-vis vest', 'Lunchbox', 'Locker padlock', 'Training day', 'Parking permit'],
+    self:     ['Van insurance', 'Office rent', 'Toolbox', 'Ladder', 'Printer ink', 'Accounting course',
+               'Phone bill', 'Fuel', 'Business cards', 'Website', 'Market stall fee', 'Adverts, paper'],
+    retired:  ['Reading glasses', 'Heating', 'Bus pass', 'Seed trays', 'Garden hose', 'Hearing aid',
+               'Pension advice', 'Knitting wool', 'Allotment rent', 'Bowls club fee', 'Stamps, birthdays', 'Slippers']
   },
 
   // Private returns: form per category, the tax office's received stamp (right, wrong).
-  // DRAFT by Theo for Wren to reword: person versions of the check and trick lines.
+  // Person versions of the check and trick lines (Wren). Tricks not listed here use the company line.
   returnForms: { employed: 'TR-E', self: 'TR-S', retired: 'TR-R' },
   offices: { right: 'Mudford Tax Office', wrong: 'Upper Mudford Tax Office' },
   checksPerson: {
-    names:     { title: 'Names',  line: 'Name and tax number match the card.' },
+    names:     { title: 'Names',  line: 'Name and tax no. match the record.' },
     sum:       { title: 'Sum',    line: 'The lines add up to the total.' },
-    signature: { title: 'Signed', line: 'They sign it. Squiggle matches.' },
-    dates:     { title: 'Dates',  line: 'Birthday matches. Filed on time.' },
-    filed:     { title: 'Filed',  line: 'Right form. Right stamp.' }
+    signature: { title: 'Signed', line: 'Signed by them. Their own squiggle.' },
+    dates:     { title: 'Dates',  line: 'Right birthday. In by the due date.' },
+    filed:     { title: 'Filed',  line: 'Right form for them. Our stamp.' }
   },
   tricksPerson: {
-    name_plc:      { check: 'names',     line: 'One digit of the tax number is off.' },
-    name_extra:    { check: 'names',     line: 'Somebody else has joined the return.' },
-    sig_nondir:    { check: 'signature', line: 'Right squiggle, wrong signer.' },
-    date_yearend:  { check: 'dates',     line: 'The birthday has wandered.' },
-    file_code:     { check: 'filed',     line: 'Wrong form for their work.' },
-    file_wrongreg: { check: 'filed',     line: 'Stamped by the wrong tax office.' }
+    name_plc:      { check: 'names',     line: 'One digit of the tax no. has slipped.' },
+    name_extra:    { check: 'names',     line: 'A plus-one on the return. Who?' },
+    sig_nondir:    { check: 'signature', line: 'Their squiggle. Someone else\'s name.' },
+    date_yearend:  { check: 'dates',     line: 'Birthdays don\'t move. This one did.' },
+    file_code:     { check: 'filed',     line: 'Wrong form for this person.' },
+    file_wrongreg: { check: 'filed',     line: 'Upper Mudford stamped it. Not us.' }
   },
 
-  // People who are on no registry card: the extra director, the non-director signer.
+  // People on no record card: the extra director, the non-director signer.
   strangers: ['Barry Notonit', 'Cousin Clive', 'D. Fishy', 'A. Nonymous', 'Mrs. Whoever', 'Gary (no surname)'],
 
   // 2. Ledger line labels. Plain lines, then the funny ones, then refunds (shown in brackets).
   ledger: {
     plain: ['Flour, 25 kg', 'Van insurance', 'Printer ink', 'Shop rent', 'Work boots',
-            'Stapler (heavy duty)', 'Hi-vis vest', 'Phone bill', 'Thread, assorted', 'Ladder, one',
+            'Stapler (big one)', 'Hi-vis vest', 'Phone bill', 'Thread, assorted', 'Ladder, one',
             'Kettle descaler', 'Electricity'],
-    funny: ['Pigeon (dependent)', 'Cat (emotional advisor)', 'Parrot (receptionist)', 'Goldfish, part-time',
-            'Dog, junior partner', 'Morale buns', 'Morale nap', 'Team morale disco', 'Biscuits, bulk',
-            'Emergency fudge', 'Crisps (research)', 'Cake, for focus', 'Umbrella for the umbrella',
-            'Glitter (magic, mostly)', 'Spare spare key', 'Tea, strategic reserve', 'Rabbit, for hats',
-            'Sock, single', 'Buns, Crumbsworth Bakery'],
-    refunds: ['Refund: wrong ladder', 'Refund: returned cat', 'Refund: unused disco', 'Refund: flat tyre',
-              'Refund: soggy flour', 'Refund: hat, no rabbit']
+    funny: ['Pigeon (dependent)', 'Cat (life coach)', 'Parrot (reception)', 'Goldfish (temp)',
+            'Dog, co-founder', 'Morale buns', 'Morale nap', 'Team morale disco', 'Biscuits, bulk',
+            'Emergency fudge', 'Crisps (research)', 'Cake, for focus', 'Cover for umbrella',
+            'Glitter (magic?)', 'Spare spare key', 'Tea, emergency', 'Rabbit, for hats',
+            'Sock, single', 'Crumbsworth buns'],
+    refunds: ['Refund: ladder', 'Refund: the cat', 'Refund: disco', 'Refund: flat tyre',
+              'Refund: wet flour', 'Refund: empty hat']
   },
 
   // 3. Checks: title 2 words or fewer (icons, tooltips), line for the unlock page.
@@ -152,7 +254,7 @@ window.AX.CONTENT = {
       'Pass this before lunch? Ta. P-H.',
       'A dear client. No fuss, hm? P-H.',
       'Surely this one is fine? P-H.',
-      'My cousin\'s firm. Green stamp. P-H.',
+      'My cousin. Lovely man. Pass. P-H.',
       'Do not look too hard. Lunch. P-H.',
       'Rules are lovely. So is lunch. P-H.',
       'Small favour. Tiny. P-H.',
@@ -168,22 +270,23 @@ window.AX.CONTENT = {
       'Find something. Anything. P-H.',
       'Too tidy. Suspicious. Reject. P-H.',
       'They never send fruitcake. P-H.',
-      'Red stamp, there\'s a dear. P-H.'
+      'REJECT, there\'s a dear. P-H.'
     ]
   },
 
-  // 6. Inspector letters. {company} = the firm, {check} = the check title.
+  // 6. Inspector letters. {company} = the person or firm, {check} = the check title (Names, Sum, Signed, Dates, Filed).
   // passed: you passed a faulty audit. rejected: you rejected a clean one on a sticky.
   letters: {
     passed: [
-      'Dear Auditor, re: {company}. {check} was wrong. We noticed.',
+      'Dear Auditor. Re {company}: {check}. We noticed.',
       'Inspection: {company}. You passed it. {check}? Really?',
-      'Re {company}: a small matter of {check}. Not small.',
-      'We rechecked {company}. {check} did not survive.'
+      'Re {company}. Box marked {check}. Oh dear.',
+      'We rechecked {company}. The {check} box did not survive.'
     ],
     rejected: [
       'Re {company}: it was fine. They are cross. So are we.',
-      '{company} has written to us. Four pages. In capitals.'
+      '{company} has written to us. Four pages. In capitals.',
+      '{company} rang us. Twice. During lunch.'
     ]
   },
   ownUp: [
@@ -199,21 +302,21 @@ window.AX.CONTENT = {
     ] },
     { id: 'desk', steps: [
       { target: 'tray',      text: 'Audits arrive here.' },
-      { target: 'regcard',   text: 'The registry card. The truth.' },
-      { target: 'z_names',   text: 'Names match the card?' },
+      { target: 'regcard',   text: 'Their tax record. The truth.' },
+      { target: 'z_names',   text: 'Same name? Same number?' },
       { target: 'z_sum',     text: 'Do the lines add up?' },
       { target: 'pass',      text: 'All fine? PASS.' }
     ] },
     { id: 'desk2', steps: [
-      { target: 'z_faulty',  text: 'Wrong? Tap where.' },
+      { target: 'z_faulty',  text: 'Something off? Circle it.' },
       { target: 'reject',    text: 'Then REJECT.' },
       { target: 'strip',     text: 'Today\'s checks. Tap to peek.' },
-      { target: 'clipboard', text: 'All the checks. Clipboard.' },
+      { target: 'clipboard', text: 'Stuck? The clipboard lists them all.' },
       { target: 'clock',     text: 'Home at five.' }
     ] },
     { id: 'unlock', steps: [
       { target: 'z_new',    text: 'New check. Look here.' },
-      { target: 'reg_new',  text: 'Compare it with this.' }
+      { target: 'reg_new',  text: 'Compare it with the record.' }
     ] },
     { id: 'sticky', steps: [
       { target: 'sticky', text: 'A note from the boss. Hmm.' }
@@ -242,7 +345,7 @@ window.AX.CONTENT = {
   biscuits: [
     'Custard creams. Take two. I insist.',
     'Biscuits! No reason. Well, Tuesday.',
-    'Mind the crumbs on the ledger.',
+    'Mind the crumbs on the returns.',
     'The ginger ones are mine. Joking. Mostly.'
   ],
 

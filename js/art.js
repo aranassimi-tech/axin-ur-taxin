@@ -81,6 +81,13 @@
     ico_tick: [10, 10], ico_cross: [10, 10], ico_sticky: [10, 10], ico_clock: [10, 10], ico_drawer: [10, 10],
     box: [56, 40], box_packed: [56, 60], refcard: [64, 40], strike: [40, 6], tally: [16, 14],
     tp_tuck: [32, 32], tp_1: [32, 32], tp_2: [32, 32], tp_3: [32, 32], tp_4: [32, 32], tp_5: [32, 32], tp_6: [32, 32], tp_7: [32, 32],
+    // build 12: the boss's clues on the window sill (seen above an open return), check icons, signatures, job board icons
+    sill_plant_perky: [18, 28], sill_plant_droopy: [18, 28], sill_plant_limp: [18, 28], sill_plant_crispy: [18, 28],
+    sill_lamp_steady: [20, 30], sill_lamp_wobble: [20, 30], sill_lamp_flicker: [20, 30], sill_lamp_dim: [20, 30],
+    chk_names: [10, 10], chk_sum: [10, 10], chk_signature: [10, 10], chk_dates: [10, 10], chk_filed: [10, 10],
+    sig_0: [48, 16], sig_1: [48, 16], sig_2: [48, 16], sig_3: [48, 16], sig_4: [48, 16], sig_5: [48, 16],
+    photo_frame: [14, 18],
+    prof_auditor: [26, 26], prof_stock: [26, 26], prof_expenses: [26, 26], prof_customs: [26, 26],
   };
   // Stretchable sprites honour opts.w / opts.h: form, ledger, rulebook_open, sticky, refcard, flag, strike (w only).
   const STRETCH = { form: 1, ledger: 1, rulebook_open: 1, sticky: 1, refcard: 1, flag: 1, strike: 1 };
@@ -877,6 +884,253 @@
     if (n >= 5) p.line(0, 11, 15, 2, C.R1, 2);
   };
 
+  // ================= window-sill clues (build 12) =================
+  // The boss's mood clues moved up onto the window sill so they show above an open return.
+  // Same looks as plant_* / lamp_*, redrawn smaller: sill_plant_* 18x28, sill_lamp_* 20x30 (bottom row = the sill).
+  function sillPot(p, dry) {
+    p(1, 18, C.O, 16, 4); p(2, 19, C.T0, 14, 2); p(2, 18, dry ? '#8a6a48' : '#5a3a20', 14, 1);
+    p(3, 21, C.O, 12, 7); p(4, 21, C.T1, 10, 6); p(4, 21, C.T2, 10, 1); p(12, 22, C.T2, 2, 5); p(5, 22, C.T0, 1, 4);
+    if (dry) { p(5, 18, '#6a4a30'); p(10, 18, '#6a4a30', 2, 1); }
+  }
+  art.sill_plant_perky = p => {
+    leaf(p, 9, 18, 4, 14, 2, 5, C.G1, 2); leaf(p, 9, 18, 14, 14, 16, 5, C.G1, 2);
+    leaf(p, 9, 18, 5, 16, 3, 12, C.G2, 2); leaf(p, 9, 18, 13, 16, 15, 12, C.G2, 2);
+    leaf(p, 9, 18, 9, 10, 9, 4, C.G1, 2);
+    p(8, 5, C.G0, 1, 5); p(2, 6, C.G0); p(16, 6, C.G0); p(3, 8, C.G0); p(15, 8, C.G0);
+    p(8, 0, C.O, 4, 4); p(9, 1, '#f08ab0', 2, 2); p(9, 1, '#ffd0e0'); // the little flower
+    sillPot(p);
+  };
+  art.sill_plant_droopy = p => {
+    leaf(p, 9, 18, 3, 8, 1, 14, C.G1, 2); leaf(p, 9, 18, 15, 8, 17, 14, C.G1, 2);
+    leaf(p, 9, 18, 6, 14, 3, 17, C.G2, 2); leaf(p, 9, 18, 12, 14, 15, 17, C.G2, 2);
+    leaf(p, 9, 18, 9, 6, 5, 6, '#7aa848', 2);
+    p(3, 9, '#9ac060'); p(15, 9, '#9ac060'); p(7, 6, '#9ac060', 2, 1);
+    sillPot(p);
+  };
+  art.sill_plant_limp = p => { // the leaves have given up and flopped over the rim
+    leaf(p, 9, 18, 10, 9, 4, 12, C.Y2, 2);
+    leaf(p, 9, 18, 12, 12, 15, 14, C.Y2, 2);
+    sillPot(p);
+    leaf(p, 8, 18, 3, 15, 2, 25, C.Y1, 2); leaf(p, 10, 18, 15, 15, 16, 25, C.Y1, 2);
+    p(5, 10, C.Y0); p(2, 21, C.Y0); p(16, 21, C.Y0);
+  };
+  art.sill_plant_crispy = p => {
+    const sl = (x0, y0, cx, cy, x1, y1, c) => { p.curve(x0, y0, cx, cy, x1, y1, C.O, 3); p.curve(x0, y0, cx, cy, x1, y1, c, 1); };
+    sl(9, 18, 4, 12, 1, 21, C.K1); sl(9, 18, 14, 11, 17, 20, C.K1); sl(9, 18, 9, 8, 4, 11, C.K0); sl(9, 18, 12, 14, 13, 15, C.K2);
+    p(0, 21, C.K2, 2, 1); p(16, 20, C.K2, 2, 1); p(3, 11, C.K2, 2, 1); // curled tips
+    sillPot(p, 1);
+    p(0, 27, C.K1, 2, 1); p(15, 27, C.K2, 3, 1); // crumbs on the sill
+  };
+
+  // sill lamp (20x30): the green banker's dome on a brass stem, the bulb's cone falling onto the sill
+  function sillCone(p, o) {
+    if (!o.cone) return;
+    const sk = o.skew || 0, c = o.coneC || '#fff3a0';
+    for (let y = 12; y < 28; y++) {
+      if (o.band && ((y - 12) % 4) >= 2) continue;
+      const hw = 2 + Math.floor((y - 12) * .5), cx = 10 + Math.round((y - 12) * sk);
+      for (let x = cx - hw; x < cx + hw; x++) {
+        if (x < 0 || x > 19) continue;
+        if (o.light && (y >= 26 || (x >= 9 && x <= 11))) continue; // keep stem + base under the veil
+        if (((x + y) & 1) === 0 && (o.cone === 1 || (x + y * 3) % o.cone === 0)) p(x, y, c);
+      }
+    }
+  }
+  function sillBulb(p, o) { p(8, 11, o.bulb, 4, 1); if (o.glow) p(9, 11, '#ffffff', 2, 1); if (o.sparks) o.sparks(p); }
+  function sillLamp(p, o) {
+    if (o.light) { sillCone(p, o); sillBulb(p, o); return; }
+    sillCone(p, o);
+    p(4, 26, C.O, 12, 4); p(5, 27, '#2b2a3a', 10, 2); p(5, 27, '#4a4a5e', 10, 1); p(6, 28, C.brass, 8, 1); // base
+    p(9, 12, C.O, 3, 15); p(10, 12, C.brass, 1, 14);                                                     // stem
+    const tilt = o.tilt || 0, ty = x => tilt ? Math.round((x - 10) * tilt * 0.2) : 0, col = (x, y, c) => p(x, y + ty(x), c);
+    const sh = o.shade || C.L1, sh0 = o.shade0 || C.L0, sh2 = shade(sh, .7);
+    const rows = [[8, 2, 4], [6, 3, 8], [5, 4, 10], [4, 5, 12], [3, 6, 14], [3, 7, 14], [2, 8, 16]];
+    const pix = []; rows.forEach(([a, y, w]) => { for (let x = a; x < a + w; x++) pix.push([x, y]); });
+    pix.forEach(([x, y]) => { col(x - 1, y, C.O); col(x + 1, y, C.O); col(x, y - 1, C.O); });
+    pix.forEach(([x, y]) => col(x, y, sh));
+    for (let x = 1; x < 19; x++) { col(x, 9, x === 1 || x === 18 ? C.O : C.brass); col(x, 10, C.O); }
+    [[8, 2, 2], [6, 3, 2], [5, 4, 1], [4, 5, 1], [4, 6, 1]].forEach(([x, y, w]) => { for (let i = 0; i < w; i++) col(x + i, y, sh0); });
+    for (let x = 3; x < 17; x++) col(x, 8, sh2);
+    p(7, 11, C.O, 6, 2); sillBulb(p, o);
+    p(9, 0 + ty(9), C.O, 2, 2); // finial
+    if (o.web) { p(2, 10, '#e8e4dc'); p(3, 11, '#e8e4dc'); p(4, 12, '#e8e4dc'); p(2, 12, '#e8e4dc'); p(1, 11, '#e8e4dc'); }
+    if (o.after) o.after(p);
+  }
+  const SLAMP = {
+    sill_lamp_steady: () => ({ bulb: '#fff6c8', glow: 1, cone: 1 }),
+    // wobble: lit, the tipped shade rocks and the cone swings with it; little motion ticks on the side it rocks to
+    sill_lamp_wobble: o => {
+      const f = (o.frame | 0) & 1, t = f ? 0.7 : -0.7;
+      return { bulb: '#fff6c8', glow: 1, cone: 1, tilt: t, skew: t * 0.4,
+        after: p => { const x = f ? 19 : 0; p(x, 3, C.grey2, 1, 2); p(x, 7, C.grey2, 1, 2); } };
+    },
+    // flicker: frame 0 a thin, broken cone with sparks; frame 1 dead bulb and sparks only
+    sill_lamp_flicker: o => ((o.frame | 0) & 1)
+      ? { bulb: '#8a8070', sparks: p => { p(15, 12, C.S1); p(16, 13, C.S1); p(15, 14, C.S1); p(4, 12, C.S1); p(3, 13, C.S1); p(4, 14, C.S1); } }
+      : { bulb: '#fff6c8', glow: 1, cone: 3, band: 1, sparks: p => { p(5, 13, '#fff3a0'); p(14, 13, '#fff3a0'); } },
+    sill_lamp_dim: () => ({ bulb: '#b87838', shade: '#3a6a50', shade0: '#4f8064', web: 1, sparks: p => { p(9, 13, '#c89850', 2, 1); } }),
+  };
+  Object.keys(SLAMP).forEach(n => { art[n] = (p, o) => sillLamp(p, SLAMP[n](o || {})); });
+
+  // ================= check icons (10x10, build 12) =================
+  // One colour family each, outlined in the warm brown, so they read at 18..44 px on paper and on buttons.
+  function bmp(p, rows, map) { rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const c = map[r[x]]; if (c) p(x, y, c); } }); }
+  art.chk_names = p => bmp(p, [ // who: a person
+    '...OOOO...',
+    '..OuUUUO..',
+    '..OUUUUO..',
+    '..OUUUdO..',
+    '...OOOO...',
+    '.OOOOOOOO.',
+    'OuUUUUUUdO',
+    'OUUUUUUUdO',
+    'OUUUUUUUdO',
+    'OOOOOOOOOO'], { O: C.O, U: C.U1, u: C.U0, d: C.U2 });
+  art.chk_sum = p => bmp(p, [ // sums: a little green adding machine with a total key
+    'OOOOOOOOOO',
+    'ONNNNNNNNO',
+    'ONppppkpNO',
+    'ONpppkkpNO',
+    'ONNNNNNNNO',
+    'ONwNwNwNNO',
+    'ONNNNNNNNO',
+    'ONwNwNrrNO',
+    'OnnnnnnnnO',
+    'OOOOOOOOOO'], { O: C.O, N: C.N1, n: C.N2, p: '#cfe0b0', k: C.ink, w: C.P0, r: C.R1 });
+  art.chk_signature = p => bmp(p, [ // signature: a fountain pen leaving an ink squiggle
+    '.......OO.',
+    '......OvvO',
+    '.....OvVO.',
+    '....OvVO..',
+    '...OyyO...',
+    '..OyO.....',
+    '..k.......',
+    '.k.k...k..',
+    'k...kkk.kk',
+    'gggggggggg'], { O: C.O, v: '#9a6ab8', V: '#6a3a8a', y: C.brass, k: C.U2, g: C.P3 });
+  art.chk_dates = p => bmp(p, [ // dates: a calendar page with one day ringed
+    '.O.....O..',
+    'OOOOOOOOOO',
+    'ORRRRRRRRO',
+    'OrrrrrrrrO',
+    'OPPPPPPPPO',
+    'OPkPkPkPPO',
+    'OPPPPPPPPO',
+    'OPkPkPRRPO',
+    'OppppppppO',
+    'OOOOOOOOOO'], { O: C.O, R: C.R1, r: C.R2, P: C.P0, p: C.P2, k: C.grey2 });
+  art.chk_filed = p => bmp(p, [ // filed: a return dropping into the filing tray
+    '..OOOOOO..',
+    '..OPPPPO..',
+    '..OPkkPO..',
+    '..OPPPPO..',
+    'O.OPkkPO.O',
+    'OaOPPPPOaO',
+    'OOOOOOOOOO',
+    'ObbbbbbbbO',
+    'OBBBBBBBBO',
+    'OOOOOOOOOO'], { O: C.O, P: C.P0, k: C.grey2, a: C.B2, b: C.B0, B: C.B1 });
+
+  // ================= signatures (48x16, build 12) =================
+  // Six hands in ink blue. Each is a list of strokes; a stroke is points (smoothed) or a function of t.
+  // Pressure: steep downstrokes get a second pixel, so they look written rather than plotted.
+  const SIGINK = '#22307a';
+  function cat(pts, t) { // Catmull-Rom through pts, t in 0..1
+    const n = pts.length - 1, f = Math.min(n - 1e-6, t * n), i = Math.floor(f), u = f - i;
+    const P = k => pts[Math.max(0, Math.min(n, k))], a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
+    const h = (q0, q1, q2, q3) => .5 * ((2 * q1) + (-q0 + q2) * u + (2 * q0 - 5 * q1 + 4 * q2 - q3) * u * u + (-q0 + 3 * q1 - 3 * q2 + q3) * u * u * u);
+    return [h(a[0], b[0], c[0], d[0]), h(a[1], b[1], c[1], d[1])];
+  }
+  function sig(p, strokes) {
+    strokes.forEach(s => {
+      const f = typeof s === 'function' ? s : t => cat(s, t), N = 260; let prev = null;
+      for (let k = 0; k <= N; k++) {
+        const [fx, fy] = f(k / N), x = Math.max(0, Math.min(47, Math.round(fx))), y = Math.max(0, Math.min(15, Math.round(fy)));
+        p(x, y, SIGINK);
+        if (prev && y > prev[1] && Math.abs(x - prev[0]) === 0 && x + 1 < 48) p(x + 1, y, SIGINK); // heavier downstroke
+        prev = [x, y];
+      }
+    });
+  }
+  const SIGS = [
+    // 0: a tall looped capital, a run of little humps, a long swoosh underneath
+    [[[2, 14], [4, 8], [6, 2], [9, 1], [8, 5], [5, 8], [9, 8], [12, 6]],
+      [[12, 6], [13, 11], [15, 7], [17, 11], [19, 7], [21, 11], [23, 7], [25, 11], [28, 8], [31, 10], [34, 7], [36, 10]],
+      [[5, 14], [18, 13], [32, 13], [42, 11], [46, 8]]],
+    // 1: spiky and fast, an i-dot flicked high
+    [[[2, 12], [5, 3], [8, 12], [11, 3], [14, 12], [17, 7], [20, 12], [23, 7], [26, 12], [29, 4], [31, 12], [35, 10], [41, 9], [46, 10]],
+      [[37, 3], [39, 3]]],
+    // 2: round and loopy, crossed through at the end
+    [t => { const a = t * Math.PI * 2 * 5.5; return [4 + t * 34 + 3.2 * Math.cos(a), 9 - 3.6 * Math.sin(a) * (1 - t * .25) - (t < .12 ? (0.12 - t) * 30 : 0)]; },
+      [[30, 6], [38, 5], [45, 4]]],
+    // 3: a big open O, then a flat lazy wave
+    [t => { const a = Math.PI * .25 + t * Math.PI * 1.9; return [9 + 7 * Math.cos(a + Math.PI), 8 - 6 * Math.sin(a + Math.PI)]; },
+      [[15, 10], [20, 8], [24, 11], [29, 8], [33, 11], [38, 9], [42, 10], [46, 9]]],
+    // 4: a cramped little scribble, then a huge underline that curls back up
+    [t => { const a = t * Math.PI * 2 * 4; return [4 + t * 22 + 2.4 * Math.cos(a), 6 - 3.2 * Math.sin(a)]; },
+      [[2, 13], [14, 14], [30, 13], [42, 12], [46, 7], [43, 4]]],
+    // 5: two separate initials leaning back, a dash and a full stop
+    [[[11, 2], [10, 8], [9, 12], [6, 14], [3, 12]],
+      [[21, 2], [19, 13]], [[20, 3], [26, 2], [27, 5], [21, 7], [27, 8], [26, 12], [19, 13]],
+      [[31, 10], [40, 9]], [[43, 12], [44, 12]]],
+  ];
+  SIGS.forEach((s, i) => { art['sig_' + i] = p => sig(p, s); });
+
+  // ================= job board icons (26x26, build 12) =================
+  art.prof_auditor = p => { // a private tax return under a magnifying glass
+    p(2, 1, C.O, 16, 22); p(3, 2, C.P0, 14, 20); p(3, 21, C.P2, 14, 1);
+    p(3, 2, C.M1, 14, 4); p(3, 2, C.M0, 14, 1); p(3, 6, C.M3, 14, 1); axe(p, 4, 1);
+    p(9, 3, C.M4, 6, 1);
+    [[9, 10], [12, 8], [15, 11], [18, 6]].forEach(([y, w]) => { p(5, y, C.grey, w, 1); p(14, y, C.ink, 2, 1); });
+    p.disc(17, 15, 6, C.O); p.disc(17, 15, 4, '#cfe6f0'); p(14, 12, '#ffffff', 2, 1); p(13, 13, '#ffffff', 1, 2);
+    p(15, 16, C.ink, 4, 1); p(17, 15, C.R1, 2, 1); // a figure, magnified
+    p.line(21, 19, 24, 23, C.O, 3); p.line(22, 20, 24, 22, C.B1, 1);
+  };
+  art.prof_stock = p => { // stacked stock boxes, one ticked off
+    const box = (x, y, w, h) => {
+      p(x, y, C.O, w, h); p(x + 1, y + 1, C.kraft, w - 2, h - 2); p(x + 1, y + 1, '#dcae72', w - 2, 1); p(x + 1, y + h - 2, C.kraft2, w - 2, 1);
+      const m = x + (w >> 1) - 1; p(m, y + 1, '#e8cf90', 3, h - 2); p(m, y + 1, '#f2dea8', 3, 1);
+    };
+    box(1, 13, 12, 12); box(13, 13, 12, 12); box(7, 2, 12, 12);
+    p(2, 25, C.kraft3, 22, 1);
+    p(3, 19, C.kraft3, 4, 1); p(3, 21, C.kraft3, 3, 1); // scrawl
+    tick(p, 15, 17, C.N2);
+  };
+  art.prof_expenses = p => { // a long receipt with one line ringed, and a stack of coins
+    p(3, 0, C.O, 14, 23); p(4, 1, '#fdfcf6', 12, 21);
+    for (let x = 3; x < 17; x += 2) { p(x, 23, C.O); p(x + 1, 22, C.O); }
+    p(6, 2, C.grey2, 8, 1);
+    for (let y = 5; y < 18; y += 3) { p(5, y, C.grey, 6, 1); p(12, y, C.grey2, 3, 1); }
+    p(4, 19, C.grey2, 12, 1);
+    p.ring(9, 9, 9, 5, C.R1, 1); // the ringed line
+    const coin = y => { p(14, y, C.O, 11, 4); p(15, y + 1, C.brass, 9, 2); p(15, y + 1, C.brass2, 9, 1); p(15, y + 3, C.M3, 9, 1); };
+    coin(21); coin(18); coin(15); p(16, 15, C.O, 7, 1);
+  };
+  art.prof_customs = p => { // a customs officer's peaked cap, seen from the front, with a brass badge
+    const rows = [[6, 3, 14], [3, 4, 20], [1, 5, 24], [1, 6, 24], [1, 7, 24], [1, 8, 24], [2, 9, 22], [4, 10, 18]];
+    rows.forEach(([x, y, w]) => { p(x - 1, y, C.O, w + 2, 1); }); p(6, 2, C.O, 14, 1);
+    rows.forEach(([x, y, w]) => p(x, y, C.U2, w, 1));
+    p(6, 3, C.U1, 14, 1); p(3, 4, C.U1, 20, 1); p(2, 5, C.U1, 8, 1); p(7, 3, '#5a88c4', 6, 1);  // light on the crown
+    p(2, 9, '#24385e', 22, 1);
+    p(3, 11, C.O, 20, 6); p(4, 11, '#2b2a3a', 18, 5); p(4, 13, C.brass, 18, 1);               // band with gold braid
+    p(10, 6, C.O, 6, 8); p(11, 7, C.brass, 4, 6); p(12, 8, C.brass2, 2, 1); p(11, 10, C.M3, 4, 1); // badge
+    p(2, 17, C.O, 22, 1); p(1, 18, C.O, 24, 2); p(3, 20, C.O, 20, 1); p(6, 21, C.O, 14, 1);     // visor
+    p(3, 18, '#2b2a3a', 20, 2); p(4, 18, '#5a5a70', 14, 1); p(6, 20, '#2b2a3a', 14, 1);
+    p(5, 23, 'rgba(59,36,24,0.25)', 16, 1);
+  };
+
+
+  // standing photo frame on the back row (14x18, build 12, decoration only): a wooden frame, the auditor's ginger cat
+  art.photo_frame = p => {
+    p(0, 0, C.O, 14, 17); p(1, 1, C.B1, 12, 15); p(1, 1, C.B0, 12, 1); p(1, 1, C.B0, 1, 14); p(12, 2, C.B2, 1, 14); p(1, 15, C.B2, 12, 1);
+    p(2, 2, C.O, 10, 13); p(3, 3, C.U0, 8, 11); p(3, 10, '#9ac060', 8, 4);              // the photo: sky, a lawn
+    p(4, 6, C.O, 6, 6); p(4, 4, C.O, 2, 2); p(8, 4, C.O, 2, 2);                          // the cat: head and ears
+    p(5, 7, C.T0, 4, 4); p(5, 5, C.T0); p(8, 5, C.T0); p(5, 6, C.T0, 4, 1); p(5, 9, '#f2c89a', 4, 2);
+    p(5, 8, C.O); p(8, 8, C.O); p(6, 9, C.mouth, 2, 1);                                  // eyes, nose
+    p(3, 3, '#cfe6f0', 2, 1);                                                            // glint on the glass
+    p(10, 17, C.O, 3, 1);                                                                // the stand's foot behind
+  };
+
   // ================= tint: the room's veil laid on a prop's own pixels =================
   // Draw the sprite to a scratch canvas, fill the desk_bg veil with source-atop (only where the sprite has pixels),
   // then lay any lamp light back on top untinted, and blit. Nothing outside the sprite is touched.
@@ -903,6 +1157,7 @@
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = veil; g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'source-over';
     if (LAMP[name]) lamp(pen(g, M, M), Object.assign(LAMP[name](opts), { light: 1 })); // a lit bulb still shines at night
+    if (SLAMP[name]) sillLamp(pen(g, M, M), Object.assign(SLAMP[name](opts), { light: 1 }));
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(oc, 0, 0, W, H, ox - M, oy - M, W, H);
     return true;

@@ -1,0 +1,207 @@
+// Dex (Data Analyst): phone-player timing model on the REAL game code (js/game.js). Run: node tools/sim/phone.js
+// Env: RUNS=2000 games per player type; NO='{"par":30}' overrides N; TYPES=average,sloppy picks types; DETAIL=1 prints
+// the fired-by-day curve and where mistakes come from; REF=1 adds a bad-reference restart line for careful and average.
+//
+// Why this sim: play.js uses a flat time per audit (6 s + 4 s per check) and an all-knowing recheck; dex-tuning.js and
+// numbers.js do not run the game code. Here each audit's time is built from what a thumb-and-eyes player does on a
+// 390x800 screen, check by check, from the audit actually generated, and mistakes come from which fault was on it.
+//
+// Seconds per step (an average adult on a phone, past the check's first day). Reasoning:
+//  orient   0.8  card flies in (0.24 s), eyes jump to the record card at the top.
+//  decide   0.8  one look back over the sheet before committing (careful players 1.6: they re-scan).
+//  PASS     0.7  big button in the thumb zone. REJECT path: tap the zone 0.8 + REJECT 0.7.
+//  sticky   1.0  read the 3-word stub; the first 3 stickies are opened and read in full (+2.0).
+// A comparison is a round trip: read the zone (~0.3 s fixation + reading), jump up to the card and find the field there
+// (the card is laid out differently from the sheet: ~0.5 s), read it, jump back. A one-letter difference needs about two
+// round trips (~1.2 s each).
+//  names    3.4  name vs card (two round trips, ~2.4 s) + tax number (6 digits in pairs, one trip, ~1.0 s);
+//                +0.5 from day 6 once a digit can change (people start reading it properly).
+//  dates    3.5  date of birth vs card (day, month, year: ~2.0 s) + find "due" and compare the filed date (~1.5 s);
+//                +0.6 from day 8: "is 31 Jun a real day?" needs a month-length recall.
+//  sum      0.7 per one-digit line + 0.8 to compare the total (3-4 lines: ~3.3 s). Two-digit lines from day 5:
+//                2.2 per line (running sum with carries; a mental 2-digit addition takes 2-3 s) -> ~8.5 s.
+//                A refund line in brackets: +1.5 (subtract, and it adds a line).
+//  filed    1.2  form code letter vs the E/S/R badge; +0.4 from day 7 (is there a stamp?); +0.8 from day 9 (read the
+//                small office name: Mudford vs Upper Mudford).
+//  signature 1.2 squiggle shape vs the specimen (6 shapes, a quick pattern match); +0.8 from day 7 (signer's name).
+// Learning: a check is x1.5 slower on its unlock day, x1.25 the next, x1.1 the day after; a trick new today makes its
+// check x1.2; from day 10 x0.92 (the layout is second nature; taxpayers are mostly new faces, so no name memory). Per audit noise lognormal sigma .25; each player has
+// a personal speed factor (lognormal sigma .15). In-app distractions (a glance at the TV) add 5-25 s; switching apps
+// pauses the game (requestAnimationFrame stops), so those cost nothing.
+// Scan: zones top to bottom (names, dates, sum, filed, signature); the player stops at the first fault spotted
+// (any one flag counts). A fault is missed with chance miss[trick] x player.miss (two-digit lines raise sum_off);
+// a clean zone is wrongly flagged with chance fa x player.miss. skim = chance to only glance at a check (0.3 s, and a
+// fault there is missed 85% of the time). After a stamp the player may doubt it and recheck (out-tray): chance re after
+// a mistake, re x .15 after a right call; the second look catches the error 80% of the time.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const root = path.join(__dirname, '../..');
+global.window = global;
+// Game rules load in index.html order (js/content.js and js/game/*.js); GAMEROOT=<dir> runs a frozen copy instead.
+const groot = process.env.GAMEROOT || root;
+const files = (fs.readFileSync(path.join(groot, 'index.html'), 'utf8').match(/js\/(content|game\/\w+)\.js/g) || []);
+if (!files.some(f => f.startsWith('js/game/'))) files.push('js/game.js');   // before the module split
+for (const f of files) { const p = path.join(groot, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); }
+const L = window.AX.G, N = L.N;
+if (process.env.NO) { const o = JSON.parse(process.env.NO); if (o.refuse) o.refuse = Object.assign({}, N.refuse, o.refuse); Object.assign(N, o); }
+const RUNS = +process.env.RUNS || 2000, DAYS = 20, SPDX = +process.env.SPD || 1, MISSX = +process.env.MISS || 1;   // SPD / MISS: scale every player's reading time / misses (sensitivity)
+const lognorm = s => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.exp(s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)); };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// Base miss chance per fault for an average player who reads the check.
+const MISS = {name_letter:.10, name_plc:.12, name_extra:.03, sum_off:.05, sum_refund:.15, sig_blank:.01, sig_other:.08, sig_nondir:.04,
+ date_yearend:.08, date_late:.07, date_impossible:.15, file_code:.06, file_nostamp:.02, file_wrongreg:.12};
+const FA = .006, FA_SUM2 = .03;   // wrongly flag a clean zone, per check read (a two-digit sum is misadded more often)
+// Player types. spd = time multiplier, miss = mistake multiplier, skim, dis = distraction chance per audit, bend = follows
+// a sticky, own = owns up when the envelope shows, re = doubts a wrong stamp and rechecks.
+const P = {
+  careful:  {spd:1.25, miss:.4, skim:0,   dis:.03, bend:0,  own:0,  re:.4, decide:1.6},
+  average:  {spd:1.0,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2},
+  sloppy:   {spd:.85,  miss:2,  skim:.25, dis:.12, bend:.8, own:.1, re:.05},
+  bender:   {spd:1.25, miss:.4, skim:0,   dis:.03, bend:1,  own:0,  re:.4, decide:1.6},   // careful reader who obeys every sticky
+  exploiter:{spd:1.0,  miss:.4, skim:0,   dis:.03, bend:1,  own:1,  re:.4},              // bends for the +5, always owns up
+  skipSum:  {spd:1.0,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2, noSum:5},     // average who stops adding from the 2-digit day
+  avgSlow:  {spd:1.2,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2},              // sensitivity: 20% slower reader
+  avgErr:   {spd:1.0,  miss:1.4, skim:.05, dis:.06, bend:.4, own:.3, re:.2},             // sensitivity: 40% more misses
+};
+if (process.env.PX) { const o = JSON.parse(process.env.PX); for (const k in P) Object.assign(P[k], o); }   // PX='{"dis":.2}' overrides every type
+const TARGET = {careful:[0, 3], average:[15, 30], sloppy:[70, 100], bender:[60, 100]};
+const TYPES = process.env.TYPES ? process.env.TYPES.split(',') : Object.keys(P);
+
+function learn(S, c) {
+  const k = S.day - L.UNLOCK[c];
+  let f = k <= 0 ? 1.5 : k == 1 ? 1.25 : k == 2 ? 1.1 : 1;
+  if (L.TRICKS.some(t => t[1] == c && t[2] == S.day && S.day > 1)) f *= 1.2;
+  if (S.day >= 10) f *= .92;
+  return f;
+}
+function checkSec(S, c, z) {
+  const tr = S.tricks;
+  if (c == 'names') return 3.4 + (tr.includes('name_plc') ? .5 : 0);
+  if (c == 'dates') return 3.5 + (tr.includes('date_impossible') ? .6 : 0);
+  if (c == 'sum') { const two = z.lines.some(l => l.v >= 10); return z.lines.length * (two ? 2.2 : .7) + .8 + (z.lines.some(l => l.r) ? 1.5 : 0); }
+  if (c == 'filed') return 1.2 + (tr.includes('file_nostamp') ? .4 : 0) + (tr.includes('file_wrongreg') ? .8 : 0);
+  return 1.2 + (tr.includes('sig_nondir') ? .8 : 0);
+}
+function missP(S, t, a) {
+  let m = MISS[t] || .08;
+  if (t == 'sum_off' && a.zones[2].lines.some(l => l.v >= 10)) m = .12;
+  return m;
+}
+// One look at the audit: returns {sec, st, flag}.
+function look(S, a, p, me, pay) {
+  let sec = .8 + (p.decide || .8);
+  const k = a.sticky && a.sticky.k;
+  if (k) { sec += 1.0; if (me.stickies++ < 3) sec += 2.0; }
+  if (k && Math.random() < pay.bendP) {   // obey the sticky: no real reading
+    if (k == 'pass') return {sec:sec + .7, st:'P'};
+    return {sec:sec + 1.5, st:'R', flag:pick(S.checks)};
+  }
+  const bad = {}; a.faults.forEach(f => bad[f.c] = f.t);
+  let flag = null;
+  for (const c of S.checks) {
+    const z = a.zones.find(x => x.c == c);
+    const skip = (p.noSum && c == 'sum' && S.day >= p.noSum) || Math.random() < p.skim;
+    sec += skip ? .3 : checkSec(S, c, z) * learn(S, c) * lognorm(.25);
+    if (bad[c]) { const m = skip ? .85 : Math.min(.95, missP(S, bad[c], a) * p.miss * MISSX); if (Math.random() >= m) { flag = c; break; } }
+    else if (!skip && Math.random() < (c == 'sum' && z.lines.some(l => l.v >= 10) ? FA_SUM2 : FA) * p.miss * MISSX) { flag = c; break; }
+  }
+  sec *= p.spd * me.spd * SPDX;
+  if (Math.random() < p.dis) sec += p.disSec != null ? p.disSec : 5 + Math.random() * 20;
+  return flag ? {sec:sec + 1.5, st:'R', flag} : {sec:sec + .7, st:'P'};
+}
+
+function run(p, ref) {
+  let S = L.fresh(null);
+  if (ref) S.badRef.auditor = 1;
+  L.hire(S, 'auditor');
+  const me = {spd:lognorm(.15), stickies:0, letters:0};
+  const R = {fired:0, cause:null, days:[], mis:{}, misChk:{}, secs:{}, slow:0, aud:0, lost:{mis:0, slow:0, left:0, refuse:0, letter:0, own:0}};
+  let lastCause = null;
+  while (S.day <= DAYS) {
+    // morning: letters landed in nextDay (an inspector hit)
+    const landed = S.letters.length; if (landed) { me.letters += landed; R.lost.letter += landed * -N.audit; }
+    if (S.fired) { R.fired = S.day; R.cause = 'letter'; break; }
+    const pay = {bendP:p.stopAfter != null && me.letters ? p.stopAfter : p.bend};
+    L.startWork(S);
+    let mis = 0, handled = 0;
+    for (let g = 0; g < 200 && S.phase == 'work'; g++) {
+      if (L.envelope(S) && Math.random() < p.own) { R.lost.own -= N.ownUp; L.ownUp(S); if (S.fired) { lastCause = 'ownup'; break; } }
+      const a = L.open(S); if (!a) break;
+      const lk = look(S, a, p, me, pay);
+      L.tick(S, lk.sec * 1000);
+      if (S.phase != 'work') break;
+      (R.secs[S.day] = R.secs[S.day] || []).push(lk.sec);
+      const r = L.stamp(S, lk.st, lk.flag); handled++;
+      if (!r) break;
+      R.slow += r.slow; R.lost.slow += r.slow;
+      if (r.out == 'refuse') R.lost.refuse -= N.refuse[S.mood];
+      if (r.out == 'bad') {
+        mis++; R.lost.mis += 8;   // -6 and the +2 not earned
+        const ft = a.faults.length ? a.faults[0] : null, key = ft ? ft.t : 'clean_flag';
+        R.mis[key] = (R.mis[key] || 0) + 1; const ck = ft ? ft.c : lk.flag; R.misChk[ck] = (R.misChk[ck] || 0) + 1;
+        lastCause = 'mistake:' + ck + ':d' + S.day;
+      } else if (r.slow) lastCause = 'slow:d' + S.day;
+      if (S.fired) break;
+      const doubt = r.out == 'bad' ? p.re : r.out == 'ok' ? p.re * .15 : 0;
+      if (Math.random() < doubt && L.canRecheck(S)) {
+        const a2 = L.recheck(S);
+        if (a2) {
+          L.tick(S, 6000);   // the second look itself (the 40-min recheck cost is charged by the game)
+          if (S.phase != 'work') break;
+          const f2 = a2.faults.map(f => f.c), right = Math.random() < .8 || r.out != 'bad';
+          const st = right ? (f2.length ? 'R' : 'P') : lk.st, fl = right ? (f2[0] || null) : lk.flag;
+          const r2 = L.stamp(S, st, fl);
+          if (r.out == 'bad') { mis--; if (r2 && r2.out != 'bad') { R.lost.mis -= 8; } else mis++; }
+        }
+      }
+      if (S.fired) break;
+    }
+    if (S.fired) { R.fired = S.day; R.cause = lastCause || 'other'; break; }
+    if (S.phase == 'work') L.tick(S, 1e9);
+    const lg = S.ledger;
+    R.lost.left += Math.min(-N.unfinishedCap, lg.unf * -N.unfinished);
+    R.aud += handled;
+    if (S.fired || S.sec <= 0) { R.fired = S.day; R.cause = 'day end (leftovers)'; break; }
+    R.days.push({d:S.day, clean:lg.clean, sec:S.sec, mis:lg.mis});
+    if (S.day == DAYS) break;
+    L.nextDay(S);
+  }
+  return R;
+}
+
+const q = (a, f) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(f * (a.length - 1))] : null; };
+const fmt = x => x == null ? '-' : x > DAYS ? '>20' : String(x);
+const out = {};
+for (const k of TYPES) for (const ref of process.env.REF && ['careful', 'average'].includes(k) ? [false, true] : [false]) {
+  const p = P[k], firedDays = [], byDay = Array(DAYS + 2).fill(0), causes = {}, misT = {}, misC = {}, secs = {}, d10 = [], d20 = [];
+  let clean = 0, days = 0, slow = 0, aud = 0; const lost = {mis:0, slow:0, left:0, refuse:0, letter:0, own:0};
+  for (let i = 0; i < RUNS; i++) {
+    const r = run(p, ref);
+    firedDays.push(r.fired || DAYS + 1); if (r.fired) { byDay[r.fired]++; const c = r.cause.replace(/:d\d+$/, ''); causes[c] = (causes[c] || 0) + 1; }
+    for (const x of r.days) { days++; if (x.clean) clean++; if (x.d == 10) d10.push(x.sec); if (x.d == 20) d20.push(x.sec); }
+    for (const t in r.mis) misT[t] = (misT[t] || 0) + r.mis[t];
+    for (const t in r.misChk) misC[t] = (misC[t] || 0) + r.misChk[t];
+    for (const d in r.secs) (secs[d] = secs[d] || []).push(...r.secs[d]);
+    slow += r.slow; aud += r.aud; for (const t in lost) lost[t] += r.lost[t];
+  }
+  const f20 = firedDays.filter(x => x <= DAYS).length / RUNS * 100, t = TARGET[k];
+  const band = t ? (f20 >= t[0] && f20 <= t[1] ? 'in band' : 'OUT ' + t[0] + '-' + t[1]) : '';
+  const cum = d => (firedDays.filter(x => x <= d).length / RUNS * 100).toFixed(0);
+  const name = (ref ? 'REF ' : '') + k;
+  out[name] = {f20:+f20.toFixed(1), med:q(firedDays, .5), clean:+(clean / days * 100).toFixed(0), sec4:q(secs[4] || [], .5), sec10:q(secs[10] || [], .5)};
+  console.log(name.padEnd(13), 'fired', (f20.toFixed(0) + '%').padStart(4), band.padEnd(11), 'by d5/10/15', (cum(5) + '/' + cum(10) + '/' + cum(15)).padEnd(9),
+    'fire day p10/med/p90', fmt(q(firedDays, .1)), fmt(q(firedDays, .5)), fmt(q(firedDays, .9)), '| clean', (clean / days * 100).toFixed(0) + '%',
+    '| s/audit med d2 d4 d10 (p90 d10)', [2, 4, 10].map(d => secs[d] ? q(secs[d], .5).toFixed(0) : '-').join(' '), secs[10] ? '(' + q(secs[10], .9).toFixed(0) + ')' : '',
+    '| audits/day', (aud / Math.max(1, days)).toFixed(1), 'slow/day', (slow / Math.max(1, days)).toFixed(2),
+    '| sec d10 med', fmt(q(d10, .5)), 'd20', fmt(q(d20, .5)));
+  if (process.env.DETAIL) {
+    const n = days || 1;
+    console.log('   fired per day:', byDay.slice(1, DAYS + 1).map((x, i) => (i + 1) + ':' + (x / RUNS * 100).toFixed(1)).join(' '));
+    console.log('   final blow:', Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([c, x]) => c + ' ' + (x / Math.max(1, firedDays.filter(y => y <= DAYS).length) * 100).toFixed(0) + '%').join(', '));
+    const tm = Object.values(misC).reduce((a, b) => a + b, 0) || 1;
+    console.log('   mistakes by check:', Object.entries(misC).sort((a, b) => b[1] - a[1]).map(([c, x]) => c + ' ' + (x / tm * 100).toFixed(0) + '%').join(', '), '| per day', (tm / n).toFixed(2));
+    console.log('   mistakes by fault:', Object.entries(misT).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, x]) => c + ' ' + (x / tm * 100).toFixed(0) + '%').join(', '));
+    console.log('   points lost per played day:', Object.entries(lost).map(([c, x]) => c + ' ' + (x / n).toFixed(1)).join(', '));
+  }
+}
+if (process.env.JSON) console.log(JSON.stringify(out));

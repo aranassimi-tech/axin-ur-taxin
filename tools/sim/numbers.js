@@ -1,7 +1,8 @@
 // Axin' ur Taxin' quick number check (Gus; endless tray model by Dex; auditor rework by Theo). Run: node tools/sim/numbers.js.
-// Keep N in sync with js/game.js and docs/rework-spec.md section 6. The full checks are tools/sim/play.js (real game code)
+// Mirrors: N.mistake -12 (21 Dec 2026). For the full rules use tools/sim/phone.js (Dex), which runs the real game code.
+// Keep N in sync with js/game/rules.js and docs/rework-spec.md section 6. The full checks are tools/sim/play.js (real game code)
 // and tools/sim/dex-tuning.js (phone-player timing model).
-const N={start:70,max:100,refStart:45,refBack:9,clean:2,mistake:-6,slowPer:-1,slowCap:-3,unfinished:-2,unfinishedCap:-7,
+const N={start:70,max:100,refStart:45,refBack:9,clean:2,mistake:-12,slowPer:-1,slowCap:-3,unfinished:-2,unfinishedCap:-7,
  dayBonus:5,refuse:{happy:0,normal:-2,grim:-4},bendNow:5,audit:-15,happyAuditMult:1,ownUp:-9,refClean:3,refillAt:3,refillN:3,
  par:30,parPer:8,badP:.45,revP:.3,revDay:6};
 const moods=d=>d<=3?[20,70,10]:d<=7?[15,55,30]:[10,45,45];

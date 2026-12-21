@@ -85,12 +85,13 @@ Start from build 7's security numbers (start 70, correct +2, mistake −6, bend 
 
 | Number | Proposed | Why tune |
 |---|---|---|
+| `mistake` | −12 (was −6; Dex, phone.js, 21 Dec 2026, pending the Director) | a wrong call must cost more than a slow one |
 | `par` per audit | 30 game-min + 8 per active check (15 s + 4 s real) | fewer, longer tasks than forms |
 | `slowStep`, `slowCap` | 20 game-min, −3 | same |
 | fault rate `badP` | 0.45 | the PASS/REJECT mix |
 | audits at start | 3 + day, max 10 | about 7 handled a day |
 | `refillAt` / `refillN` | 3 / 3 | always too many |
-| two-fault share (day 10+) | 20% of faulty audits | |
+| two-fault share (day 10+) | 30% of faulty audits (was 20%; Dex, phone.js) | |
 | stickies per mood | 0 / 1 / 2 (max 1 on days 1–3) | kept |
 | reverse sticky (from day 6) | 30% of stickies | |
 | unlock days (table, section 3) | as listed | learning pace |

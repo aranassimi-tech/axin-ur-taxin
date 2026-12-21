@@ -1,0 +1,129 @@
+// Axin' ur Taxin' UI: the audit card: record card, the five zones, check strip, sticky, PASS / REJECT, auto-next. Theo (Programmer).
+(function () {
+const AX = window.AX, X = AX.UI, G = AX.G, N = G.N, C = G.C, ui = X.ui;
+const {O, W, H, SC, app, cv, cx, ov, $, esc, pick, U, sfx, btn, RM, bump, bumpDy, replay, thud, aimAt, fit, pt, clearOv, modal, noBubble, closeModal, bubble, pzBtn} = X;
+const {has, draw, ico, icoFit, chkIco, logoEl, sigEl, profIco} = X;
+
+// ---------- the audit card ----------
+const isOn = c => X.S.checks.includes(c);
+// record card: the registry card (company) or the tax office's record (person); labels follow the subject
+const idsTxt = (r, ids) => r.person ? `<i>${esc(U().taxNo)}</i> ${esc(ids[0])}` : ids.map(esc).join(' · ');
+const d1Lbl = r => esc(r.person ? U().born : U().yearEnd);
+function regEl(a) {
+  const r = a.reg, u = U(), off = c => isOn(c) ? '' : ' off';
+  const el = $(`<div class="rh">${esc(r.registry)}</div><div class="rl"></div>
+    <div class="rn f${off('names')}" data-c="names"><b>${esc(r.name)}</b><span>${idsTxt(r, r.ids)}</span></div>
+    <div class="rg f${off('signature')}" data-c="signature"></div>
+    <div class="rz f${off('filed')}" data-c="filed">${esc(r.mark)}</div>
+    <div class="rd f${off('dates')}" data-c="dates"><span><i>${d1Lbl(r)}</i>${G.dstr(r.d1)}</span><span><i>${esc(u.due)}</i>${G.dstr(r.due)}</span></div>`, 'reg');
+  el.querySelector('.rl').appendChild(logoEl(a.logo, 44));
+  el.querySelector('.rg').appendChild(sigEl(r.sig, 1.75));
+  return el;
+}
+function zoneEl(z, a) {
+  const u = U(), r = a.reg; let h = '';
+  if (z.c == 'names') h = `<b>${esc(z.name)}</b><span class="dirs">${idsTxt(r, z.ids)}</span>${r.person ? `<small class="ttl">${esc(u.taxReturn || '')}</small>` : ''}`;
+  if (z.c == 'dates') h = `<div><i>${d1Lbl(r)}</i><b>${G.dstr(z.d1)}</b></div><div><i>${esc(u.filed)}</i><b>${G.dstr(z.filed)}</b></div>`;
+  if (z.c == 'sum') h = z.lines.map(l => `<div class="ln${l.r ? ' rf' : ''}"><span>${esc(l.t)}</span><b>${l.r ? '(' + l.v + ')' : l.v}</b></div>`).join('') + `<div class="ln tot"><span>${esc(u.total)}</span><b>${z.total}</b></div>`;
+  if (z.c == 'filed') h = `<div class="code"><i>${esc(u.form)}</i><b>${esc(z.code)}</b></div>` + (z.stamp ? `<div class="rcv">${esc(u.received)}<small>${esc((r.person ? C().offices : C().registries)[z.stamp] || '')}</small></div>` : '');
+  if (z.c == 'signature') h = `<div class="sg"></div><div class="who">${esc(z.who)}</div>`;
+  const d = $(h, 'z ' + z.c + (isOn(z.c) ? '' : ' off')); d.dataset.c = z.c;
+  d.insertBefore(chkIco(z.c, 1.8), d.firstChild); d.firstChild.classList.add('zi');
+  if (z.c == 'signature') d.querySelector('.sg').appendChild(sigEl(z.sig, 2));
+  return d;
+}
+function sheetEl(a) { const s = $('', 'sh'); a.zones.forEach(z => s.appendChild(zoneEl(z, a))); return s; }
+function openCard(from) {
+  const a = X.S.cur; if (!a) return;
+  if (ui.card) ui.card.remove();
+  ui.flag = null;
+  const u = U(), el = $('', 'card tray');
+  from = from || 'intray'; aimAt(el, from); bump(from);
+  const grab = btn('grab', '&#9660;'); el.appendChild(grab);
+  el.appendChild(regEl(a)); const sh = sheetEl(a); el.appendChild(sh);
+  el.appendChild($('', 'strip'));
+  el.insertAdjacentHTML('beforeend', `<div class="stamps"><button class="stamp p" data-s="P"><span class="si"></span>${esc(u.pass)}</button><button class="stamp r off" data-s="R"><span class="si"></span>${esc(u.reject)}</button></div>`);
+  el.querySelector('.stamp.p .si').appendChild(icoFit('stamp_approve', 36, 36));
+  el.querySelector('.stamp.r .si').appendChild(icoFit('stamp_return', 36, 36));
+  sh.querySelectorAll('.z').forEach(z => z.onclick = () => {
+    if (z.classList.contains('off') || el.dataset.busy) return;
+    ui.flag = ui.flag == z.dataset.c ? null : z.dataset.c; sfx('tk');
+    sh.querySelectorAll('.z').forEach(x => x.classList.toggle('fl', x.dataset.c == ui.flag));
+    if (ui.flag && !RM()) replay(z, 'circ');
+    el.querySelector('.stamp.r').classList.toggle('off', !ui.flag);
+  });
+  strip(el);
+  if (a.sticky) {
+    const t = a.sticky.t, short = t.split(' ').slice(0, 3).join(' ').replace(/[.,?!]+$/, '') + '...';
+    const s = $(esc(short), 'sticky slap' + (a.sticky.k == 'reject' ? ' rv' : ''));
+    s.addEventListener('animationend', () => s.classList.remove('slap', 'pop'));
+    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); s.textContent = b ? t : short; s.classList.remove('slap'); replay(s, 'pop'); };
+    el.appendChild(s);
+    setTimeout(() => { if (ui.card == el) sfx('sticky'); }, 200);
+  }
+  grab.onclick = () => closeCard(true);
+  let y0 = null;
+  el.addEventListener('pointerdown', e => { y0 = e.clientY; });
+  el.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 90 && !e.target.closest('.stamp,.z')) closeCard(true); y0 = null; });
+  el.querySelectorAll('.stamp').forEach(b => b.onclick = () => doStamp(b.dataset.s));
+  ov.appendChild(el); ui.card = el; sfx('paper');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  if (X.S.tours.desk) {
+    const nc = X.newChk();
+    if (a.tour == 2 && !X.S.tours.desk2) setTimeout(() => X.tour('desk2'), 300);
+    else if (nc && !X.S.tours['unlock_' + nc]) setTimeout(() => X.tour('unlock', 'unlock_' + nc), 300);
+    else if (a.sticky && a.sticky.k == 'pass' && !X.S.tours.sticky) setTimeout(() => X.tour('sticky'), 300);
+    else if (a.sticky && a.sticky.k == 'reject' && !X.S.tours.reverse) setTimeout(() => X.tour('reverse'), 300);
+  }
+}
+// check strip: today's checks as icons; tap one to light its zone on the sheet and its field on the card, and read its line
+function strip(el) {
+  const pk = el.querySelector('.strip'), ids = X.S.checks;
+  const lit = c => el.querySelectorAll('.z,.reg .f').forEach(x => x.classList.toggle('hl', x.dataset.c == c));
+  const b = (c, on) => { const k = btn('pk' + (on ? ' on' : '')); k.dataset.c = c; k.appendChild(chkIco(c, 2.8)); return k; };
+  const icons = () => { pk.classList.remove('open'); pk.innerHTML = ''; pk.onclick = null; lit(null); ids.forEach(c => { const k = b(c); k.onclick = e => { e.stopPropagation(); line(c); }; pk.appendChild(k); });
+    const cb = btn('pk cb'); cb.appendChild(icoFit('clipboard', 26, 38)); cb.onclick = e => { e.stopPropagation(); X.allChecks(); }; pk.appendChild(cb); ui.peekOff = null; };
+  const line = c => { pk.classList.add('open'); pk.innerHTML = ''; pk.appendChild(b(c, 1)); pk.appendChild($(esc(G.checkText(X.S, c).line), 'pkl')); lit(c); sfx('flip'); pk.onclick = e => { e.stopPropagation(); icons(); }; ui.peekOff = icons; };
+  icons();
+}
+app.addEventListener('pointerdown', e => { if (ui.peekOff && !e.target.closest('.strip')) ui.peekOff(); }, true);
+function closeCard(back) {
+  if (!ui.card) return; const el = ui.card; ui.card = null; ui.peekOff = null;
+  if (back) G.putBack(X.S);
+  aimAt(el, 'intray'); el.classList.remove('in'); setTimeout(() => el.remove(), 260);
+}
+function doStamp(st) {
+  const el = ui.card; if (!el || el.dataset.busy || ui.tour) return;
+  if (st == 'R' && !ui.flag) { const r = el.querySelector('.sh'); replay(r, 'shake'); sfx('tk'); return; }
+  el.dataset.busy = 1; ui.peekOff = null;
+  const env0 = !!G.envelope(X.S);
+  G.stamp(X.S, st, st == 'R' ? ui.flag : null); G.save(X.S);
+  setTimeout(() => sfx(st == 'P' ? 'stamp_ok' : 'stamp_no'), 90);   // by the stamp chosen, never by right or wrong
+  // juice: button squash, stamp head drops, ink scales in and the desk thuds on impact (CSS delays ~90 ms); booking above is already done
+  const b = el.querySelector('.stamp.' + (st == 'P' ? 'p' : 'r')); if (b && !RM()) replay(b, 'hit');
+  if (!RM()) { const h = ico(st == 'P' ? 'stamp_approve' : 'stamp_return', 3); h.style.marginLeft = -h.width * 1.5 + 'px'; h.style.marginTop = -h.height * 1.5 + 'px'; h.classList.add('shead'); el.appendChild(h); }
+  el.appendChild($(esc(st == 'P' ? U().pass : U().reject), 'mark on ' + (st == 'P' ? 'p' : 'r')));
+  thud(el); thud(cv);
+  setTimeout(() => {
+    if (ui.card == el) ui.card = null; aimAt(el, 'outtray'); el.classList.add('gone'); setTimeout(() => el.remove(), 300);
+    setTimeout(() => bump('outtray'), 220);
+    after();
+    setTimeout(() => autoNext(env0), 300);
+  }, 420);
+}
+function after() {
+  if (X.S.phase == 'fired') return setTimeout(X.fired, 400);
+  if (X.S.phase == 'ledger') { bell(); return setTimeout(X.ledger, 450); }
+  if (X.S.day >= 3 && !X.S.tours.recheck) setTimeout(() => X.tour('recheck'), 500);
+}
+// once the stamped audit is in the out-tray, the next one opens by itself, unless the desk has news: a new envelope, a tour, day end
+function autoNext(env0) {
+  if (!X.S || X.S.phase != 'work' || ui.card || ui.tour || ui.modal || ui.paused || ui.title) return;
+  if (G.envelope(X.S) && (!env0 || !X.S.tours.envelope)) return;
+  if (X.S.day >= 3 && !X.S.tours.recheck) return;
+  if (G.open(X.S)) { bump('intray'); openCard(); }
+}
+function bell() { const k = X.S.seed + ':' + X.S.day; if (ui.bell != k) { ui.bell = k; sfx('bell'); } }
+
+Object.assign(X, {isOn, regEl, sheetEl, openCard, closeCard, doStamp, autoNext, bell});
+})();

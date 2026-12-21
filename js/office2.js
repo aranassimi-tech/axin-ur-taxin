@@ -2,7 +2,9 @@
 // One scene at exactly 3x: 130 x 267 scene px fills 390 x 800 (the last scene row is cropped by 1 screen px).
 // Rule of the layout: the wall owns y 0..103, the desk top owns y 104..249, and no two props share pixels,
 // so no prop ever hides another or steals its tap. Props stand in three rows on a deep desk top:
-//   back  (feet at y 148): lamp, clipboard checklist, adding machine, mug, plant
+//   sill  (feet at y 54, build 12): the boss's clues, desk lamp and plant, stand on the window sill so they stay in view
+//         above an open return (its sheet covers scene y 72 and down, its grab tab x 5..29 from y 55)
+//   back  (feet at y 148): clipboard checklist, adding machine, mug, a photo frame (decoration, no tap zone)
 //   happy days only: a biscuit tin in the free corner in front of the plant, above the pencil cup (feet at y 168)
 //   middle(feet at y 194): audit files (in-tray), envelope in front of it, done files (out-tray), pencil cup
 //   front (feet at y 248): leather blotter with the ledger lying on it and the APPROVE and RETURN stamps standing on it
@@ -31,18 +33,19 @@
 
   // ---------- layout (scene px, top-left) ----------
   const L = {
-    window: { x: 3, y: 19, w: 54, h: 53 },       // frame; glass inside, sill below to y 77
+    window: { x: 3, y: 16, w: 54, h: 37 },       // frame; glass inside, sill below to y 59
     clock: { x: 61, y: 13, w: 20, h: 20 },
     calendar: { x: 61, y: 39, w: 20, h: 24 },
     switch: { x: 68, y: 68, w: 6, h: 9 },
     door: { x: 85, y: 16, w: 48, h: 88 },        // door_* is 48x140; clipped at the desk edge (y 104); 3 px of hinge frame run off the right
     refcard: { x: 8, y: 82, w: 44, h: 21 },      // bad reference, pinned on the panelling under the window
-    lamp: { x: 2, y: 101, w: 32, h: 48 },
-    clipboard: { x: 37, y: 122, w: 18, h: 26 },
-    adder: { x: 59, y: 124, w: 22, h: 24 },
-    mug: { x: 87, y: 136, w: 14, h: 12 },
+    lamp: { x: 5, y: 25, w: 20, h: 30 },         // sill_lamp_* on the left of the sill
+    plant: { x: 37, y: 27, w: 18, h: 28 },       // sill_plant_* on the right of the sill
+    clipboard: { x: 19, y: 122, w: 18, h: 26 },
+    adder: { x: 56, y: 124, w: 22, h: 24 },
+    mug: { x: 97, y: 136, w: 14, h: 12 },
+    photo: { x: 114, y: 130, w: 14, h: 18 },     // decoration only, no tap zone
     biscuits: { x: 106, y: 152, w: 22, h: 16 },
-    plant: { x: 106, y: 108, w: 24, h: 40 },
     intray: { x: 4, y: 154, w: 48, h: 40 },
     envelope: { x: 30, y: 195, w: 18, h: 13 },
     outtray: { x: 58, y: 160, w: 48, h: 34 },
@@ -56,7 +59,7 @@
   };
 
   // ---------- wall (WALLS palette from art.js, laid out for this room) ----------
-  const RAIL = 78;
+  const RAIL = 78, SILL = 53; // SILL = L.window.y + L.window.h, the sill's top edge
   function wall(p, w) {
     p(0, 0, w.b, W, DESK);
     if (w.pat === 'stripe') for (let x = 6; x < W; x += 12) p(x, 4, w.pc, 2, RAIL - 4);
@@ -195,19 +198,19 @@
       for (let x = x0; x < x1; x++) if (((x + y) & 1) === 0 && ((x >> 1) + (y >> 1)) % k === 0) p(x, y, C.M0);
     }
   }
-  // the lamp's warm pool on the desk after dark (dithered, under the props)
+  // the sill lamp's warm glow after dark: on the glass and wall round the shade and on the sill under it (dithered)
   function pool(p, strength) {
-    const cx = L.lamp.x + 16, cy = L.lamp.y + 46, rx = 40, ry = 15;
+    const cx = L.lamp.x + 10, cy = L.lamp.y + 18, rx = 17, ry = 14;
     for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
-      const d = (x * x) / (rx * rx) + (y * y) / (ry * ry);
-      if (d > 1 || cy + y <= DESK + 2 || cx + x < 0) continue;
-      const inner = d < .45;
-      if (((x + y) & 1) === 0 && (inner || ((x >> 1) + (y >> 1)) % 2 === 0)) p(cx + x, cy + y, `rgba(255,236,150,${(inner ? .34 : .2) * strength})`);
+      const d = (x * x) / (rx * rx) + (y * y) / (ry * ry), X = cx + x, Y = cy + y;
+      if (d > 1 || X < 0 || Y < 0 || Y > SILL + 4) continue;
+      const inner = d < .4;
+      if (((x + y) & 1) === 0 && (inner || ((x >> 1) + (y >> 1)) % 2 === 0)) p(X, Y, `rgba(255,236,150,${(inner ? .3 : .16) * strength})`);
     }
   }
 
   // ---------- state helpers ----------
-  const LIT = { lamp_steady: 1, lamp_wobble: 1, lamp_flicker: .6, lamp_dim: 0 };
+  const LIT = { steady: 1, wobble: 1, flicker: .6, dim: 0 };
   function norm(st) {
     st = st || {};
     return {
@@ -232,19 +235,20 @@
     D('calendar', L.calendar, { n: st.day });
     lightSwitch(pen(ctx, L.switch.x, L.switch.y), t !== 'night');
     if (st.ref) D('refcard', L.refcard, { w: L.refcard.w, h: L.refcard.h });
+    // sill shadows (the plant and lamp stand in front of the glass, so they go on after the veil and the fresh sky)
+    const lampName = 'sill_lamp_' + st.lamp, lit = st.fired ? 0 : (LIT[st.lamp] == null ? 1 : LIT[st.lamp]) * (st.lamp === 'flicker' && (st.frame & 1) ? 0 : 1);
+    if (!st.fired) { p(L.lamp.x + 4, SILL + 2, SHADOW, 14, 1); p(L.plant.x + 4, SILL + 2, SHADOW, 12, 1); }
     // 2 desk
     desk(p);
     daylight(p, t);
-    const lampName = 'lamp_' + st.lamp, lit = st.fired ? 0 : (LIT[lampName] == null ? 1 : LIT[lampName]) * (st.lamp === 'flicker' && (st.frame & 1) ? 0 : 1);
     if (st.fired) {
       foot(p, L.box, 50, 4); D('box_packed', L.box);
     } else {
       // back row
-      foot(p, L.lamp, 20, 8);
       foot(p, L.clipboard, 16); D('clipboard', L.clipboard);
       foot(p, { x: L.adder.x + 1, y: L.adder.y, w: 20, h: L.adder.h }); D('adder', L.adder);
       foot(p, L.mug, 12); D('mug', L.mug);
-      foot(p, { x: L.plant.x + 3, y: L.plant.y, w: 18, h: L.plant.h }); D('plant_' + st.plant, L.plant);
+      foot(p, L.photo, 12); D('photo_frame', L.photo);
       // middle row
       foot(p, L.intray); files(pen(ctx, L.intray.x, L.intray.y), L.intray.w, L.intray.h, st.files, 0);
       if (st.envelope) D('envelope_lean', L.envelope);
@@ -264,6 +268,7 @@
       ctx.save(); panes(ctx); ctx.clip(); sky(p, t); ctx.restore();
     }
     if (!st.fired) {
+      D('sill_plant_' + st.plant, L.plant, { tint: veil ? t : undefined });
       if (veil && (t === 'night' || t === 'dusk') && lit) pool(p, (t === 'night' ? 1 : .55) * lit);
       D(lampName, L.lamp, { frame: st.frame, tint: veil ? t : undefined });
     }
@@ -277,10 +282,10 @@
     add('clock', L.clock); add('calendar', L.calendar);
     if (st.ref) add('refcard', L.refcard);
     if (st.fired) { add('box', L.box); return z; }
-    add('lamp', { x: L.lamp.x, y: DESK + 1, w: L.lamp.w, h: L.lamp.y + L.lamp.h - DESK - 1 }); add('clipboard', L.clipboard); add('adder', L.adder);
+    add('lamp', { x: L.lamp.x - 1, y: L.lamp.y - 1, w: L.lamp.w + 2, h: SILL + 1 - L.lamp.y }); add('plant', { x: L.plant.x - 1, y: L.plant.y - 1, w: L.plant.w + 2, h: SILL + 1 - L.plant.y });
+    add('clipboard', L.clipboard); add('adder', L.adder);
     if (st.mood === 'happy') add('biscuits', L.biscuits);
     add('mug', { x: L.mug.x - 1, y: L.mug.y - 4, w: 16, h: 16 });
-    add('plant', L.plant);
     add('intray', L.intray);
     if (st.envelope) add('envelope', { x: L.envelope.x - 2, y: L.envelope.y, w: 22, h: 16 });
     add('outtray', L.outtray);

@@ -1,9 +1,10 @@
-// Headless run of js/game.js (auditor rework): scripted players over 20 days, checks invariants. Run: node tools/sim/play.js
-// Options (env): RUNS=1000 games per player type; NO='{"badP":.4}' overrides N for a tuning try.
+// Headless run of js/game/*.js (auditor rework): scripted players over 20 days, checks invariants. Run: node tools/sim/play.js
+// Options (env): RUNS=1000 games per player type; NO='{"badP":0.4}' overrides N for a tuning try.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '../..');
 global.window = global;
-for (const f of ['js/content.js', 'js/game.js']) { const p = path.join(root, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); }
+// same order as index.html; content.js is optional (the rules fall back to their own words)
+for (const f of ['js/content.js', 'js/game/rules.js', 'js/game/audit.js', 'js/game/people.js', 'js/game/day.js', 'js/game/save.js']) { const p = path.join(root, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); else if (f != 'js/content.js') throw new Error('missing ' + f); }
 const L = window.AX.G, N = L.N;
 if (process.env.NO) Object.assign(N, JSON.parse(process.env.NO));
 const RUNS = +process.env.RUNS || 1000;
@@ -44,11 +45,13 @@ function truth(a) {
 }
 function run(p, days) {
   let S = L.fresh(null); L.hire(S, 'auditor');
+  // private people: nobody comes back inside N.seenDays, across firings too (gd = days since the first hire)
+  let off = 0; const seen = {}, regs = {};
   let fired = 0, firstFire = 0, played = 0, cleanN = 0, left = 0, handled = 0, secs = [], taps = 0;
   while (played < days) {
     chk(S, 'morning d' + S.day);
     if (S.fired) {
-      fired++; firstFire = firstFire || played; S = L.toBoard(S);
+      fired++; firstFire = firstFire || played; off += S.day; S = L.toBoard(S);
       if (S.phase !== 'board' || !S.badRef.auditor) err('board / bad reference after firing');
       L.hire(S, 'auditor'); if (!S.ref.on) err('ref flag not set'); if (S.sec !== N.refStart) err('ref start'); continue;
     }
@@ -59,6 +62,9 @@ function run(p, days) {
       const sp = p.sp || SP, n = S.checks.length;
       L.tick(S, (sp[0] + sp[1] * n + Math.random() * sp[2] + (Math.random() < p.slow ? 30 : 0)) * 1000);
       if (S.phase !== 'work') break;
+      if (L.person(S)) { const nm = a.reg.name, gd = off + S.day, o = seen[nm];
+        if (o && o.id !== a.id && gd - o.d < N.seenDays) err('person ' + nm + ' back after ' + (gd - o.d) + ' days');
+        seen[nm] = {d:gd, id:a.id}; if (!/^face:/.test(a.logo)) { regs[gd] = (regs[gd] || new Set()).add(nm); if (regs[gd].size > N.regPerDay) err('regulars on day ' + gd + ': ' + [...regs[gd]]); } }
       const tf = truth(a), ff = a.faults.map(f => f.c);
       if (tf.length !== ff.length || tf.some(c => !ff.includes(c))) err('faults ' + JSON.stringify(ff) + ' vs truth ' + JSON.stringify(tf) + ' ' + JSON.stringify(a.faults));
       if (ff.some(c => !S.checks.includes(c))) err('fault on a check not active yet d' + S.day + ' ' + ff);

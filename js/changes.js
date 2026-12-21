@@ -2,6 +2,21 @@
 // pushed), newest first. Start each line with Added, Fixed, Changed or Removed. Keep lines short.
 window.AX = window.AX || {};
 window.AX.CHANGES = [
+  { b: 12, d: '2026-12-21', items: [
+    'Added: hundreds of new taxpayers, each with their own face',
+    'Changed: nobody comes back for at least 10 days',
+    'Changed: ledger lines fit each person\'s work',
+    'Changed: the boss\'s plant and lamp sit on the window sill, in view while you work',
+    'Added: new icons for the checks, real signatures and job board icons',
+    'Added: a photo of your cat on the desk',
+    'Changed: words tidied for tax returns; item names no longer get cut off',
+    'Changed: a mistake costs more, and late days bring more double mistakes',
+    'Fixed: the boss\'s greeting no longer hides behind the return',
+    'Fixed: long names wrap instead of running into the label',
+    'Fixed: a bigger Apply button',
+    'Fixed: an open sticky note no longer covers the pause button',
+    'Fixed: the office name on the stamp is readable'
+  ] },
   { b: 11, d: '2026-12-20', items: [
     'Changed: a clearer font, so letters and numbers no longer look alike',
     'Added: a job board; apply for a job to start',

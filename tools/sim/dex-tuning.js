@@ -1,11 +1,12 @@
 // Dex (Data Analyst) tuning sim for Axin' ur Taxin'. Run: node tools/sim/dex-tuning.js [runs] ['{"N overrides as JSON"}'] [model]
+// BASE.mistake -12 mirrors N (21 Dec 2026); twoP is not modelled here. For the full rules use tools/sim/phone.js (Dex), which runs the real game code.
 // Auditor rework (Theo): forms -> tax returns, rules -> checks (2 on day 1 .. 5 from day 4), par grows with the checks.
-// Mirrors the rules in js/game.js (stickies sit on returns in the queue, refusal = correct stamp + mood cost,
+// Mirrors the rules in js/game/*.js (stickies sit on returns in the queue, refusal = correct stamp + mood cost,
 // slowness = floor((time - par) / step) per form, capped; unfinished at 17:00; instant firing at 0).
 // Time is modelled in real seconds: the day lasts (dayEnd - dayStart) * msPerMin / 1000 = 240 s.
 // model = "dex" (default, phone-player models below) or "gus" (numbers.js's original player models, for comparison).
-// BASE mirrors N in js/game.js (build 5 + Dex's leftover cap). Endless tray: when the queue drops to refillAt, refillN more arrive.
-const BASE = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-6, slowPer:-1, slowCap:-3, unfinished:-2, unfinishedCap:-7,
+// BASE mirrors N in js/game/rules.js (build 5 + Dex's leftover cap). Endless tray: when the queue drops to refillAt, refillN more arrive.
+const BASE = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slowPer:-1, slowCap:-3, unfinished:-2, unfinishedCap:-7,
  dayBonus:5, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
  par:30, parPer:8, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, startAudits:3, maxAudits:10, refClean:3, refillAt:3, refillN:3};
 const CHECKS = d => d >= 4 ? 5 : d >= 3 ? 4 : d >= 2 ? 3 : 2;
