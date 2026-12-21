@@ -8,12 +8,17 @@ const AX = G.AX = G.AX || {};
 // twoP (share of faulty audits with two faults from twoDay), revP (share of stickies asking to REJECT a clean audit from revDay),
 // newTrickW (weight of a trick on the day it unlocks).
 // Dex (phone.js, 21 Dec 2026, pending the Director): mistake -6 -> -12, twoP .2 -> .3.
+// Director, 21 Dec 2026: a 2-minute day (msPerMin 500 -> 250, clock still 9:00-17:00); par 30 -> 60, parPer 8 -> 16, slowStep 20 -> 40
+// keep the same real seconds per audit (15 s + 4 s per check, slow every 10 s); recheckCost stays 40 (the same share of the day, now 10 s).
+// sumRamp: easy sums first (2 lines of 1-5), 3 one-digit lines from day 3, two-digit from day 5 (sum_big), up to 4 lines from day 7.
 // Private taxpayers (js/game/people.js): nobody comes back inside seenDays; a generated pool of `pool` people; a named regular with chance regP per return, at most regPerDay a day.
 const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slowPer:-1, slowCap:-3, unfinished:-2, unfinishedCap:-7,
  dayBonus:5, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-15, happyAuditMult:1, ownUp:-9,
- par:30, parPer:8, slowStep:20, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:500, badP:.45, startAudits:3, maxAudits:10, refClean:3,
+ par:60, parPer:16, slowStep:40, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:250, badP:.45, startAudits:3, maxAudits:10, refClean:3,
  refillAt:3, refillN:3, twoP:.3, twoDay:10, revP:.3, revDay:6, newTrickW:2,
- seenDays:10, pool:400, regP:.1, regPerDay:1};
+ seenDays:10, pool:400, regP:.1, regPerDay:1,
+ // sum ramp, the row for the latest day <= today: [from day, lines min, lines max, amount min, amount max, total max (0 = none), sum_off by up to]
+ sumRamp:[[1, 2, 2, 1, 5, 10, 2], [3, 3, 3, 1, 9, 19, 3], [5, 3, 3, 10, 40, 0, 3], [6, 3, 3, 10, 60, 0, 3], [7, 3, 4, 10, 99, 0, 3], [9, 4, 4, 10, 99, 0, 3]]};
 const MOODS = ['happy', 'normal', 'grim'];
 const MOOD_W = d => d <= 3 ? [20, 70, 10] : d <= 7 ? [15, 55, 30] : [10, 45, 45];
 const NOTES = {happy:0, normal:1, grim:2}, EARLY_NOTES = 1, EARLY_DAYS = 3;
@@ -59,6 +64,7 @@ L.checksFor = d => CHECKS.filter(c => UNLOCK[c] <= d);
 L.tricksFor = d => TRICKS.filter(t => t[2] <= d).map(t => t[0]);
 L.faultsFor = d => TRICKS.filter(t => t[2] <= d && !t[3]);
 L.trickCheck = id => (TRICKS.find(t => t[0] == id) || [])[1];
+L.sumRow = d => { const r = N.sumRamp.filter(x => x[0] <= d); return r[r.length - 1] || N.sumRamp[0]; };
 L.par = S => N.par + N.parPer * (S.checks || []).length;
 L.dstr = x => x.d + ' ' + MON[x.m] + (x.y ? ' ' + x.y : '');
 L.job = S => JOBS[S.job] || JOBS.auditor;

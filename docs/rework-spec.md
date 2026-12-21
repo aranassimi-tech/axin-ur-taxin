@@ -86,10 +86,13 @@ Start from build 7's security numbers (start 70, correct +2, mistake −6, bend 
 | Number | Proposed | Why tune |
 |---|---|---|
 | `mistake` | −12 (was −6; Dex, phone.js, 21 Dec 2026, pending the Director) | a wrong call must cost more than a slow one |
-| `par` per audit | 30 game-min + 8 per active check (15 s + 4 s real) | fewer, longer tasks than forms |
-| `slowStep`, `slowCap` | 20 game-min, −3 | same |
+| day length `msPerMin` | 250 ms per game minute: 9:00–17:00 in 2 real minutes (was 500, 4 minutes; Director, 21 Dec 2026) | shorter sittings |
+| `par` per audit | 60 game-min + 16 per active check (15 s + 4 s real; was 30 + 8 at 500 ms) | fewer, longer tasks than forms |
+| `slowStep`, `slowCap` | 40 game-min (10 s real; was 20), −3 | same |
+| `recheckCost` | 40 game-min, kept (the same share of the day, now 10 s real) | |
+| `sumRamp` (by day) | days 1–2: 2 lines of 1–5, total ≤ 10, a wrong total off by 1–2; days 3–4: 3 lines of 1–9, total ≤ 19; day 5: 3 lines of 10–40 (`sum_big`); day 6: 3 of 10–60; day 7: 3–4 of 10–99; day 8: refunds (`sum_refund`); day 9+: 4 lines of 10–99. From day 3 a wrong total is off by 1–3 (Director, 21 Dec 2026) | easy maths first, harder with time |
 | fault rate `badP` | 0.45 | the PASS/REJECT mix |
-| audits at start | 3 + day, max 10 | about 7 handled a day |
+| audits at start | 3 + day, max 10 | about 5 handled a day by an average player in a 2-minute day (7 in 4 minutes) |
 | `refillAt` / `refillN` | 3 / 3 | always too many |
 | two-fault share (day 10+) | 30% of faulty audits (was 20%; Dex, phone.js) | |
 | stickies per mood | 0 / 1 / 2 (max 1 on days 1–3) | kept |

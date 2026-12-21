@@ -18,8 +18,10 @@
 //                +0.5 from day 6 once a digit can change (people start reading it properly).
 //  dates    3.5  date of birth vs card (day, month, year: ~2.0 s) + find "due" and compare the filed date (~1.5 s);
 //                +0.6 from day 8: "is 31 Jun a real day?" needs a month-length recall.
-//  sum      0.7 per one-digit line + 0.8 to compare the total (3-4 lines: ~3.3 s). Two-digit lines from day 5:
-//                2.2 per line (running sum with carries; a mental 2-digit addition takes 2-3 s) -> ~8.5 s.
+//  sum      by the day's N.sumRamp row. Days 1-2: 2 lines of 1-5 (one glance, a number bond): 0.4 per line + 0.5 to
+//                compare (~1.3 s). Days 3-4: 0.7 per one-digit line + 0.8 to compare (3 lines: ~2.9 s). Two-digit lines
+//                from day 5: 1.6 per line while amounts stay under 60 (few carries), then 2.2 per line (running sum with
+//                carries; a mental 2-digit addition takes 2-3 s) -> 3 lines ~5.6 s on day 5, 4 lines ~9.6 s from day 9.
 //                A refund line in brackets: +1.5 (subtract, and it adds a line).
 //  filed    1.2  form code letter vs the E/S/R badge; +0.4 from day 7 (is there a stamp?); +0.8 from day 9 (read the
 //                small office name: Mudford vs Upper Mudford).
@@ -78,13 +80,14 @@ function checkSec(S, c, z) {
   const tr = S.tricks;
   if (c == 'names') return 3.4 + (tr.includes('name_plc') ? .5 : 0);
   if (c == 'dates') return 3.5 + (tr.includes('date_impossible') ? .6 : 0);
-  if (c == 'sum') { const two = z.lines.some(l => l.v >= 10); return z.lines.length * (two ? 2.2 : .7) + .8 + (z.lines.some(l => l.r) ? 1.5 : 0); }
+  if (c == 'sum') { const m = Math.max(...z.lines.map(l => l.v)), per = m <= 5 ? .4 : m < 10 ? .7 : m < 60 ? 1.6 : 2.2; return z.lines.length * per + (m <= 5 ? .5 : .8) + (z.lines.some(l => l.r) ? 1.5 : 0); }
   if (c == 'filed') return 1.2 + (tr.includes('file_nostamp') ? .4 : 0) + (tr.includes('file_wrongreg') ? .8 : 0);
   return 1.2 + (tr.includes('sig_nondir') ? .8 : 0);
 }
 function missP(S, t, a) {
   let m = MISS[t] || .08;
   if (t == 'sum_off' && a.zones[2].lines.some(l => l.v >= 10)) m = .12;
+  if (t == 'sum_off' && a.zones[2].lines.every(l => l.v <= 5)) m = .02;   // 2 tiny lines: a wrong total jumps out
   return m;
 }
 // One look at the audit: returns {sec, st, flag}.

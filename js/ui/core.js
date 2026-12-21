@@ -50,8 +50,8 @@ function closeModal() { if (ui.modal) ui.modal.remove(); ui.modal = null; }
 function bubble(text, x, y, ms) {
   if (ui.bubble) ui.bubble.remove();
   const b = $(esc(text), 'bubble'); b.style.left = x + 'px'; b.style.top = y + 'px'; ov.appendChild(b); ui.bubble = b;
-  // at work the audit sheet covers the desk from y 216: sit in the strip above it, right of the plant and lamp on the sill, over the sheet
-  if (X.S && X.S.phase == 'work') { b.classList.add('up'); const h = b.offsetHeight, w = b.offsetWidth, t = Math.min(y, 210 - h); b.style.top = Math.max(8, t) + 'px'; if (t < 176) b.style.left = Math.max(8, Math.min(Math.max(x, 176), 382 - w)) + 'px'; }
+  // at work the audit sheet covers the desk from y 216: sit on the door (x 248+), clear of the clock, calendar, lamp and plant, above the sheet
+  if (X.S && X.S.phase == 'work') { b.classList.add('up'); const h = b.offsetHeight, w = b.offsetWidth; b.style.top = Math.max(52, Math.min(y, 210 - h)) + 'px'; b.style.left = Math.max(248, 384 - w) + 'px'; }
   b.onclick = () => { b.remove(); ui.bubble = null; };
   setTimeout(() => { if (ui.bubble == b) { b.remove(); ui.bubble = null; } }, ms || 2600);
 }

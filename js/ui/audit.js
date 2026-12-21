@@ -61,7 +61,7 @@ function openCard(from) {
     const t = a.sticky.t, short = t.split(' ').slice(0, 3).join(' ').replace(/[.,?!]+$/, '') + '...';
     const s = $(esc(short), 'sticky slap' + (a.sticky.k == 'reject' ? ' rv' : ''));
     s.addEventListener('animationend', () => s.classList.remove('slap', 'pop'));
-    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); s.textContent = b ? t : short; s.classList.remove('slap'); replay(s, 'pop'); };
+    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); if (b) s.innerHTML = stkHtml(t); else s.textContent = short; s.classList.remove('slap'); replay(s, 'pop'); };
     el.appendChild(s);
     setTimeout(() => { if (ui.card == el) sfx('sticky'); }, 200);
   }
@@ -129,5 +129,7 @@ function autoNext(env0) {
 }
 function bell() { const k = X.S.seed + ':' + X.S.day; if (ui.bell != k) { ui.bell = k; sfx('bell'); } }
 
-Object.assign(X, {isOn, regEl, sheetEl, openCard, closeCard, doStamp, autoNext, bell});
+// open sticky text, the signature (last word, e.g. P-H.) kept on one line
+const stkHtml = t => { const i = t.lastIndexOf(' '); return esc(t.slice(0, i + 1)) + '<span class="sg">' + esc(t.slice(i + 1)) + '</span>'; };
+Object.assign(X, {stkHtml, isOn, regEl, sheetEl, openCard, closeCard, doStamp, autoNext, bell});
 })();

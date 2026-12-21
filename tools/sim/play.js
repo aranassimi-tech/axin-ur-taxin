@@ -73,6 +73,7 @@ function run(p, days) {
       if (a.sticky && a.sticky.k === 'reject' && S.day < N.revDay) err('reverse sticky too early');
       if (ff.length > 1 && S.day < N.twoDay) err('two faults too early');
       if (/Crumbsworth/.test(a.co)) err('Crumbsworth audited');
+      { const ts = a.zones[2].lines.map(l => l.t); if (new Set(ts).size !== ts.length) err('ledger label twice on one return: ' + ts); }
       let st, flag = null;
       if (a.sticky && Math.random() < p.bend) { st = a.sticky.k === 'pass' ? 'P' : 'R'; flag = st === 'R' ? pick(S.checks) : null; }
       else if (Math.random() < p.mis + p.misChk * Math.max(0, n - 2)) { if (ff.length) { st = Math.random() < .5 ? 'P' : 'R'; flag = st === 'R' ? pick(S.checks.filter(c => !ff.includes(c))) : null; if (st === 'R' && !flag) st = 'P'; } else { st = 'R'; flag = pick(S.checks); } }
@@ -123,6 +124,19 @@ for (const subj of ['person', 'company']) {
   }
 }
 L.JOBS.auditor.subject = 'person';
+// the generated pool: every name (first + last) once, and none the same as a named regular
+{ const ns = new Set(L.people().map(p => p.name.replace(/^(Mr|Mrs|Ms|Mx)\. /, ''))), n0 = ns.size; for (let s = 1; s <= N.pool; s++) ns.add(L.genPerson(s).sign);
+  if (ns.size !== n0 + N.pool) err('pool names not unique: ' + (n0 + N.pool - ns.size) + ' clashes'); }
+// sum ramp (N.sumRamp): line count, amounts and total cap by day; sum_off off by at most the row's step; two-digit lines start on sum_big's day
+{ const bigDay = L.TRICKS.find(t => t[0] === 'sum_big')[2], first2 = N.sumRamp.find(r => r[3] >= 10)[0];
+  if (bigDay !== first2) err('sum_big unlocks day ' + bigDay + ' but two-digit sums start day ' + first2);
+  for (let d = 1; d <= 20; d++) { const T = L.fresh(null); L.hire(T, 'auditor'); T.day = d; T.checks = L.checksFor(d); T.tricks = L.tricksFor(d); const [, n0, n1, lo, hi, mx, off] = L.sumRow(d);
+    for (let i = 0; i < 200; i++) { const f = i % 2 ? ['sum_off'] : [], a = L.mkAudit(T, f), z = a.zones[2], pl = z.lines.filter(l => !l.r), real = z.lines.reduce((s, l) => s + (l.r ? -l.v : l.v), 0);
+      if (pl.length < n0 || pl.length > n1) err('sum lines d' + d + ' ' + pl.length);
+      if (pl.some(l => l.v < lo || l.v > hi)) err('sum amounts d' + d + ' ' + pl.map(l => l.v));
+      if (mx && pl.reduce((s, l) => s + l.v, 0) > mx) err('sum total cap d' + d);
+      if (f.length && (Math.abs(z.total - real) < 1 || Math.abs(z.total - real) > off)) err('sum_off step d' + d + ' ' + (z.total - real));
+      if (z.lines.some(l => l.r) && d < L.TRICKS.find(t => t[0] === 'sum_refund')[2]) err('refund too early d' + d); } } }
 // two faults: flagging either one is enough
 { const a = L.mkAudit(S, ['sum_off', 'sig_blank']); if (L.judge(a, 'R', 'sum') !== 'ok' || L.judge(a, 'R', 'signature') !== 'ok' || L.judge(a, 'R', 'names') !== 'bad') err('two faults judge'); }
 // reverse sticky: obeying (REJECT a clean audit) is a bend, PASS refuses

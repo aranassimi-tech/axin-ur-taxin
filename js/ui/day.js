@@ -5,6 +5,7 @@ const {O, W, H, SC, app, cv, cx, ov, $, esc, pick, U, sfx, btn, RM, bump, bumpDy
 const {has, draw, ico, icoFit, chkIco, logoEl, sigEl, profIco} = X;
 
 // ---------- morning ----------
+const GREET_DAY = 2;   // the boss's morning bubble starts on this day (day 1 has the desk tour)
 function morning() {
   const steps = [];
   X.S.letters.forEach(l => steps.push(() => letter(l, next)));
@@ -12,7 +13,7 @@ function morning() {
   else {
     if (X.S.ref.on && !X.S.ref.shown) steps.push(() => refRead(next));
     if (X.S.news && X.S.news.length) steps.push(() => checkBook(X.S.news, next));
-    steps.push(() => { X.S.letters = []; G.startWork(X.S); G.save(X.S); greet(); workTours(); });
+    steps.push(() => { X.S.letters = []; G.startWork(X.S); G.save(X.S); if (X.S.day >= GREET_DAY) greet(); workTours(); });
   }
   let i = 0; function next() { closeModal(); const f = steps[i++]; f && f(); }
   next();
@@ -60,7 +61,7 @@ function replayEl(r) {
   const a = r.a, el = $('', 'card rp');
   el.appendChild(X.regEl(a)); const sh = X.sheetEl(a); el.appendChild(sh);
   sh.querySelectorAll('.z').forEach(z => { z.classList.toggle('bad', a.faults.some(f => f.c == z.dataset.c)); z.classList.toggle('fl', z.dataset.c == r.flag); });
-  if (a.sticky) el.appendChild($(esc(a.sticky.t), 'sticky open rp' + (a.sticky.k == 'reject' ? ' rv' : '')));
+  if (a.sticky) el.appendChild($(X.stkHtml(a.sticky.t), 'sticky open rp' + (a.sticky.k == 'reject' ? ' rv' : '')));
   el.appendChild($(esc(r.st == 'P' ? U().pass : U().reject), 'mark on ' + (r.st == 'P' ? 'p' : 'r')));
   return el;
 }

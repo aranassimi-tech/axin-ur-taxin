@@ -4,7 +4,7 @@
 // and tools/sim/dex-tuning.js (phone-player timing model).
 const N={start:70,max:100,refStart:45,refBack:9,clean:2,mistake:-12,slowPer:-1,slowCap:-3,unfinished:-2,unfinishedCap:-7,
  dayBonus:5,refuse:{happy:0,normal:-2,grim:-4},bendNow:5,audit:-15,happyAuditMult:1,ownUp:-9,refClean:3,refillAt:3,refillN:3,
- par:30,parPer:8,badP:.45,revP:.3,revDay:6};
+ par:60,parPer:16,badP:.45,revP:.3,revDay:6};
 const moods=d=>d<=3?[20,70,10]:d<=7?[15,55,30]:[10,45,45];
 const notes={0:0,1:1,2:2};
 const checks=d=>d>=4?5:d>=3?4:d>=2?3:2;   // names+sum day 1, signature 2, dates 3, filed 4

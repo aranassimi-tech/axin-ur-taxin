@@ -28,7 +28,9 @@ L.regOf = function (co, person) {
   return Object.assign(reg, {ids:co.directors.slice(), d1:{d:MDAYS[m], m}, code:c.forms[co.size], size:co.size, mark:SZ[co.size] || 'S', signers:co.directors.slice(), registry:c.registries.right});
 };
 // private returns: 3 in 10 lines funny; of the plain ones 7 in 10 fit the person's category (items[cat]) when Wren has them
-const lineLabel = (person, cat) => { const l = C().ledger, it = C().items;
+// one label at most once per return: reroll a label already on it (used = labels so far)
+const lineLabel = (person, cat, used) => { let t; for (let k = 0; k < 20 && (t == null || used.includes(t)); k++) t = label1(person, cat); return t; };
+const label1 = (person, cat) => { const l = C().ledger, it = C().items;
   if (person) { const fun = it.pets.concat(it.snacks, it.morale, it.car); if (Math.random() < .3) return pick(fun); return it[cat] && it[cat].length && Math.random() < .7 ? pick(it[cat]) : pick(it.ok); }
   return Math.random() < .3 && l.funny.length ? pick(l.funny) : pick(l.plain); };
 const digit = s => { const i = [...s].map((ch, k) => /\d/.test(ch) ? k : -1).filter(k => k >= 0), k = pick(i), d = +s[k]; return s.slice(0, k) + ((d + rint(1, 8)) % 10) + s.slice(k + 1); };
@@ -51,13 +53,14 @@ L.mkAudit = function (S, faults, co) {
   if (F.dates == 'date_yearend') { if (P) { const x = Object.assign({}, reg.d1); if (Math.random() < .5) x.y += pick([-1, 1, 10, -10]); else x.d = x.d > 14 ? x.d - rint(1, 9) : x.d + rint(1, 9); dz.d1 = x; } else { const m = pick([0, 1, 2, 3, 4, 5].filter(x => x != reg.d1.m)); dz.d1 = {d:MDAYS[m], m}; } }
   if (F.dates == 'date_late') dz.filed = {d:rint(1, 20), m:reg.due.m + 1};
   if (F.dates == 'date_impossible') { const o = [[31, 3], [31, 5], [31, 8], [31, 10]].filter(x => x[1] > ye + 1 && x[1] <= reg.due.m); const p = pick(o); dz.filed = {d:p[0], m:p[1]}; }
-  // sum: 3-4 lines and a total; 2-digit lines from sum_big; refund lines (in brackets, taken off) once sum_refund is on
-  const big = tr.includes('sum_big'), n = rint(3, 4), lines = [];
-  for (let i = 0; i < n; i++) lines.push({t:lineLabel(P, co.cat), v:big ? rint(10, 99) : rint(1, 9)});
+  // sum: lines and a total, sized by the day's row in N.sumRamp (2 small lines on day 1 .. 4 two-digit ones); refund lines (in brackets, taken off) once sum_refund is on
+  const [, n0, n1, lo, hi, mx, off] = L.sumRow(d), big = lo >= 10, n = rint(n0, n1), lines = [];
+  for (let i = 0; i < n; i++) lines.push({t:lineLabel(P, co.cat, lines.map(l => l.t)), v:rint(lo, hi)});
+  for (let k = 0; mx && k < 50 && lines.reduce((s, l) => s + l.v, 0) > mx; k++) { const l = pick(lines); if (l.v > lo) l.v--; }
   const refund = F.sum == 'sum_refund' || (tr.includes('sum_refund') && Math.random() < .35);
   if (refund) { const pos = lines.reduce((s, l) => s + l.v, 0), v = big ? rint(5, Math.min(40, pos - 5)) : rint(1, Math.min(6, pos - 2)); lines.splice(rint(1, n), 0, {t:pick(c.ledger.refunds), v, r:1}); }
   let tot = lines.reduce((s, l) => s + (l.r ? -l.v : l.v), 0);
-  if (F.sum == 'sum_off') { const o = rint(1, 3); tot += tot - o >= 1 && Math.random() < .5 ? -o : o; }
+  if (F.sum == 'sum_off') { const o = rint(1, off); tot += tot - o >= 1 && Math.random() < .5 ? -o : o; }
   if (F.sum == 'sum_refund') tot = lines.reduce((s, l) => s + l.v, 0);
   const sz = {c:'sum', lines, total:tot};
   // filed: the form for the size or category, and the received stamp
