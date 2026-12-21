@@ -47,9 +47,13 @@ function openCard(from) {
   el.querySelector('.stamp.r .si').appendChild(icoFit('stamp_return', 36, 36));
   sh.querySelectorAll('.z').forEach(z => z.onclick = () => {
     if (z.classList.contains('off') || el.dataset.busy) return;
+    const was = sh.querySelector('.z.fl');
     ui.flag = ui.flag == z.dataset.c ? null : z.dataset.c; sfx('tk');
     sh.querySelectorAll('.z').forEach(x => x.classList.toggle('fl', x.dataset.c == ui.flag));
-    if (ui.flag && !RM()) replay(z, 'circ');
+    if (!RM()) {
+      if (was && !was.classList.contains('fl')) replay(was, 'unc');   // old ring fades back to the dashed box
+      if (ui.flag) { z.classList.remove('unc'); replay(z, 'circ'); }  // new ring draws on
+    }
     el.querySelector('.stamp.r').classList.toggle('off', !ui.flag);
   });
   strip(el);

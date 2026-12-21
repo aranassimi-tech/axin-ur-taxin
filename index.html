@@ -40,8 +40,12 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 @keyframes slap{0%{translate:40px -70px;rotate:22deg;scale:1.4;opacity:0}55%{opacity:1}70%{translate:0 0;rotate:-3deg;scale:.94}100%{translate:0 0;rotate:0deg;scale:1}}
 .sticky.pop{animation:spop .14s ease-out}
 @keyframes spop{0%{scale:.88}60%{scale:1.04}100%{scale:1}}
-.z.circ{animation:circ .16s ease-out}
-@keyframes circ{0%{scale:.96}60%{scale:1.02}100%{scale:1}}
+/* circle: the red ring draws on like a pen stroke (mask sweeps the border only; no @property = shows at once), un-circle fades back to the dashed box */
+@property --pen{syntax:'<angle>';inherits:false;initial-value:360deg}
+.z.fl.circ{-webkit-mask:linear-gradient(#000 0 0) padding-box,conic-gradient(from -40deg,#000 var(--pen),transparent 0) border-box;mask:linear-gradient(#000 0 0) padding-box,conic-gradient(from -40deg,#000 var(--pen),transparent 0) border-box;animation:circ .18s cubic-bezier(.45,0,.2,1)}
+@keyframes circ{0%{--pen:0deg}100%{--pen:360deg}}
+.z.unc:not(.fl){animation:unc .16s ease-out}
+@keyframes unc{0%{border:3px solid var(--red);border-radius:22px;background:#fde6df}99%{border-width:3px;border-style:solid;border-radius:7px}100%{border-color:#b9a679;background:#fffbee}}
 .ledger.drop{animation:ldrop .2s cubic-bezier(.2,.9,.35,1.1)}
 @keyframes ldrop{0%{translate:0 -60px;rotate:-2deg;opacity:0}100%{translate:0 0;rotate:0deg;opacity:1}}
 .lrow.rin{animation:rin .16s ease-out backwards}
@@ -110,7 +114,11 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 .refc.pinned{grid-column:1/3;position:relative;width:auto;font-size:16px;padding:22px 12px 12px}
 .ad.big{width:320px;min-height:0;padding:30px 18px 20px;gap:8px}
 .ad.big .apply{flex:none;height:58px}.ad.big h2{font-size:26px;margin:0}.ad.big .firm{font-size:16px}.ad.big p{font-size:16px;margin:2px 0 6px}
-.hired{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-12deg);font-size:52px;font-weight:700;color:var(--red);border:6px solid var(--red);padding:2px 14px;border-radius:8px;background:rgba(246,236,210,.7);animation:ink .2s ease-out backwards;pointer-events:none}
+.hired{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-12deg);font-size:52px;font-weight:700;color:var(--red);border:6px solid var(--red);padding:2px 14px;border-radius:8px;background:rgba(246,236,210,.7);animation:slam .3s linear backwards;pointer-events:none}
+/* HIRED slams down: drop from large, hit at ~75 ms (with stamp_ok's thunk), overshoot, settle with a 1px jitter; ink ring spreads at the hit */
+@keyframes slam{0%{scale:1.7;opacity:0;translate:0 -10px;animation-timing-function:cubic-bezier(.6,0,1,1)}25%{scale:.9 .84;opacity:1;translate:0 0;animation-timing-function:ease-out}45%{scale:1.05;translate:1px 0}62%{scale:.98;translate:-1px 1px}80%{scale:1;translate:0 0}100%{scale:1;opacity:.92}}
+.hired::after{content:'';position:absolute;inset:-6px;border:3px solid var(--red);border-radius:12px;opacity:0;animation:inkr .26s ease-out .075s}
+@keyframes inkr{0%{opacity:.55;scale:.96}100%{opacity:0;scale:1.18}}
 /* check book (unlock page; today's checks from the rulebook) */
 .book{background:#3a5a8a;border:3px solid var(--ink);border-radius:8px;padding:10px;width:330px;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 0 rgba(0,0,0,.35)}
 .bk{background:var(--paper);border-radius:4px;padding:14px 12px;display:flex;gap:14px;align-items:center;min-height:72px}
@@ -156,7 +164,8 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 .cap{position:absolute;left:20px;right:20px;background:var(--paper);border:3px solid var(--ink);border-radius:8px;padding:10px 14px;font-size:18px;text-align:center}
 .boxb{background:transparent;border:0}
 @media (prefers-reduced-motion:reduce){
-.thud,.stamp.hit,.sticky.slap,.sticky.pop,.z.circ,.ledger.drop,.lrow.rin,.sign.pop .ic,.sign.pop span,.refc.drop,.mark.on,.hired{animation:none}
+.thud,.stamp.hit,.sticky.slap,.sticky.pop,.z.circ,.ledger.drop,.lrow.rin,.sign.pop .ic,.sign.pop span,.refc.drop,.mark.on,.hired,.z.fl.circ,.z.unc:not(.fl),.hired::after{animation:none}
+.z.fl.circ{-webkit-mask:none;mask:none}
 .shead{display:none}
 .card.tray,.card.tray.gone{transform:none}.card.tray,.card.tray.in,.card.tray.gone{transition:opacity .12s}
 }
