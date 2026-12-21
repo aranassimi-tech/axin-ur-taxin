@@ -338,6 +338,12 @@ window.AX.CONTENT = {
     ] },
     { id: 'recheck', steps: [
       { target: 'outtray', text: 'Take back one stamp daily.' }
+    ] },
+    { id: 'evening', steps: [
+      { target: 'm_returns', text: 'Good stamps pay. A little.' },
+      { target: 'm_rent',    text: 'Rent. Every single day.' },
+        { target: 'm_heat',    text: 'Short tonight? Tap a bill to skip it.' },
+      { target: 'm_bal',     text: 'All yours. Briefly.' }
     ] }
   ],
 
@@ -371,23 +377,38 @@ window.AX.CONTENT = {
     '"{ref}" I see.'
   ],
 
+  // Evicted: three evenings in the red ends the run. The landlord's note, one picked.
+  evicted: [
+    'Keys on the hook. Take the cat.',
+    'Rent, not IOUs. Off you go.',
+    'Lovely tenant. Terrible payer.',
+    'Locks changed. Nothing personal.'
+  ],
+
   // 9. Day sheet: the boss signs off. Keys match boss_smile | boss_neutral | boss_scowl.
   daysheet: {
     smile: ['Splendid ledger. Biscuit for the bus.',
             'Not a sum out of place. Marvellous.',
-            'Off you pop. Same again tomorrow?'],
+            'Off you pop. Same again tomorrow?',
+            'Pay packet on the side. Well earned.'],
     neutral: ['That will do. Lights off, please.',
               'Adequate. I have seen worse. Today.',
-              'Signed. Initialled. Goodnight.'],
+              'Signed. Initialled. Goodnight.',
+              'Rent is due. Again. As ever.'],
     scowl: ['Home. Think about what you stamped.',
             'I am signing this with a sigh.',
-            'Tomorrow will be better. It must be.']
+            'Tomorrow will be better. It must be.',
+            'Pay packet is thin. You know why.'],
+    // Balance below zero at sign-off (use instead of the mood line).
+    red: ['Your purse is red. So is my pen.',
+          'Landlord rang. I said you were out.',
+          'Fewer biscuits. Purely a suggestion.']
   },
 
   // Morning greetings, reworded for audits.
   greet: {
     happy: ['Morning! Lovely day for audits.', 'Ah, there you are. Biscuit?', 'Splendid. Simply splendid. Carry on.'],
-    normal: ['Morning. Tray is full. As ever.', 'Ah. Good. Audits. Yes.', 'Morning. Mind the stapler.'],
+    normal: ['Morning. Tray is full. As ever.', 'Ah. Good. Audits. Yes.', 'Morning. Mind the ink.'],
     grim: ['We are behind. Somehow.', 'Not now. Audits.', 'Head office rang. Do not ask.']
   },
 

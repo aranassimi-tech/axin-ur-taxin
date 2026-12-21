@@ -68,7 +68,26 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await shot('12_day_sheet');
   console.log('day sheet rows', await pg.$$eval('.lrow', e => e.length), 'handled', await pg.evaluate(() => __ax.S.ledger.rows.filter(r => r.out != 'unf').length));
   if (await pg.$('.lrow')) { await pg.click('.lrow'); await pg.waitForTimeout(300); await shot('13_replay'); await pg.click('.rpd'); await pg.waitForTimeout(300); }
-  await pg.click('.go'); await pg.waitForTimeout(600);
+  await pg.click('.go'); await pg.waitForTimeout(300);
+  // evening: pay and bills; the balance counts from old to new and must add up
+  want(await pg.$('.eve'), 'no evening sheet');
+  console.log('evening tour steps', await tours('12b_evening_tour_', 5));
+  await pg.waitForTimeout(1000); await shot('12c_evening');
+  const m = await pg.evaluate(() => { const p = __ax.S.purse; return {p, cash:__ax.S.cash, bal:document.querySelector('.eve .mbal .mv').textContent, rows:document.querySelectorAll('.eve .mrow').length}; });
+  console.log('purse', JSON.stringify(m.p), 'cash', m.cash, 'shown', m.bal);
+  want(m.p && m.p.after - m.p.before == m.p.rows.reduce((t, r) => t + r.amt, 0), 'purse rows do not add up');
+  want(m.p && m.p.before == 20 && m.cash == m.p.after && m.bal.replace('\u2212', '-') == String(m.p.after), 'balance shown wrong');
+  want(m.rows == m.p.rows.length, 'evening rows');
+  // skip the heat: the row greys, the balance goes up by the heat bill; tap again to pay it
+  const NB = await pg.evaluate(() => __ax.G.N);
+  await pg.click('.eve .mrow[data-k="heat"]'); await pg.waitForTimeout(900); await shot('12d_evening_skip_heat');
+  const k = await pg.evaluate(() => ({after:__ax.S.purse.after, cash:__ax.S.cash, bal:document.querySelector('.eve .mbal .mv').textContent, skip:!!document.querySelector('.eve .mrow.skip[data-k="heat"]')}));
+  want(k.skip && k.after == m.p.after + NB.billHeat && k.cash == k.after && k.bal.replace('\u2212', '-') == String(k.after), 'heat skip ' + JSON.stringify(k));
+  await pg.click('.eve .mrow[data-k="rent"]'); await pg.waitForTimeout(300);
+  want(await pg.evaluate(a => __ax.S.purse.after == a && !document.querySelector('.eve .mrow.skip[data-k="rent"]'), k.after), 'rent skipped');
+  await pg.click('.eve .mrow[data-k="heat"]'); await pg.waitForTimeout(900);
+  want(await pg.evaluate(a => __ax.S.purse.after == a, m.p.after), 'heat unskip');
+  await pg.click('.eve .go'); await pg.waitForTimeout(600);
   // day 2: the unlock page (Signed), then the desk
   await shot('14_unlock_page');
   want(await pg.$('.book'), 'no unlock page on day 2');
@@ -110,10 +129,22 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await pg.click('.boxb'); await pg.waitForTimeout(500);
   await shot('27_board_bad_reference');
   want(await pg.$('.refc.pinned'), 'no bad reference on the board');
+  const cc = await pg.evaluate(() => ({t:(document.querySelector('.cchip .cv') || {}).textContent, cash:__ax.S.cash}));
+  console.log('coin chip', cc); want(cc.t && cc.t.replace('\u2212', '-') == String(cc.cash), 'coin chip wrong');
   await pg.click('.ad:not(.locked)'); await pg.waitForTimeout(300); await pg.click('.apply'); await pg.waitForTimeout(1300);
   await shot('28_new_boss_reads_reference');
   await pg.mouse.click(195, 400); await pg.waitForTimeout(500);
   console.log('new job', await pg.evaluate(() => ({day:__ax.S.day, sec:__ax.S.sec, ref:__ax.S.ref, runs:__ax.S.runs})));
+  // evicted: a third red evening in a row ends the run (house on the fired screen), and the next job starts with cashStart
+  await pg.evaluate(() => { const S = __ax.S; S.redDays = 2; S.cash = -40; S.clock = 1019.5; });
+  await pg.waitForSelector('.ledger', {timeout:3000}); await pg.waitForTimeout(400); await shot('29_red_day_sheet');
+  await pg.click('.ledger .go'); await pg.waitForSelector('.eve'); await pg.waitForTimeout(1300); await shot('30_red_evening');
+  console.log('red dots', await pg.$$eval('.eve .rd i.on', e => e.length));
+  await pg.click('.eve .go'); await pg.waitForTimeout(800); await shot('31_evicted');
+  want(await pg.evaluate(() => __ax.S.evicted && __ax.S.phase == 'fired') && await pg.$('.refc.evict'), 'not evicted');
+  await pg.click('.boxb'); await pg.waitForTimeout(500);
+  want(await pg.evaluate(n => __ax.S.cash == n && !__ax.S.evicted && __ax.S.redDays == 0, NB.cashStart), 'eviction did not reset the purse');
+  await pg.click('.ad:not(.locked)'); await pg.waitForTimeout(300); await pg.click('.apply'); await pg.waitForTimeout(1300); await pg.mouse.click(195, 400); await pg.waitForTimeout(500);
   // reload keeps the save
   await pg.reload(); await pg.waitForTimeout(500); await pg.click('.title .big'); await pg.waitForTimeout(400);
   console.log('reloaded', await S());

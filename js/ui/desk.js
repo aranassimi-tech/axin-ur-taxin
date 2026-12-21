@@ -7,7 +7,7 @@ const {has, draw, ico, icoFit, chkIco, logoEl, sigEl, profIco} = X;
 // ---------- the office (Mira's AX.OFFICE2) ----------
 const LV = q => q == 0 ? 0 : q <= 2 ? 1 : q <= 5 ? 2 : 3;
 // fallback zones (scene px) when art.js / office2.js are missing
-const FBZ = [{id:'door', x:85, y:16, w:45, h:88}, {id:'clock', x:61, y:13, w:20, h:20}, {id:'intray', x:4, y:154, w:48, h:40}, {id:'outtray', x:58, y:160, w:48, h:34}, {id:'envelope', x:28, y:195, w:22, h:16}, {id:'box', x:37, y:150, w:56, h:60}];
+const FBZ = [{id:'door', x:85, y:16, w:45, h:88}, {id:'clock', x:61, y:13, w:20, h:20}, {id:'intray', x:25, y:106, w:40, h:34}, {id:'outtray', x:69, y:104, w:40, h:34}, {id:'envelope', x:31, y:140, w:28, h:17}, {id:'box', x:37, y:150, w:56, h:60}];
 function stOf(now) {
   if (!X.S || X.S.phase == 'board') return {tint:'morning', mood:'normal', files:2, out:0, day:1, time:560};
   return {tint:tint(), wall:Math.max(0, (X.S.runs || 1) - 1), mood:X.S.mood, plant:X.S.clue.plant, lamp:X.S.clue.lamp, frame:Math.floor((now || performance.now()) / 220) % 2,
@@ -25,6 +25,7 @@ function tint() {
   const c = X.S.clock; return c < 660 ? 'morning' : c < 840 ? 'noon' : c < 960 ? 'afternoon' : 'dusk';
 }
 function render(now) {
+  tally();
   cx.clearRect(0, 0, W, H);
   if (!O) { cx.fillStyle = '#d9a93a'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#7a4b22'; cx.fillRect(0, 104, W, H - 104); return; }
   const st = stOf(now);
@@ -36,7 +37,17 @@ function render(now) {
   }
   ui.boxAt = null;
   O.draw(cx, st);
-  for (const id of ['intray', 'outtray']) { const dy = bumpDy(id, now); if (dy) { const r = O.L[id], img = cx.getImageData(r.x, r.y - 30, r.w, r.h + 30); cx.putImageData(img, r.x, r.y - 30 + dy); } }
+  for (const id of ['intray', 'outtray']) { const dy = bumpDy(id, now); if (dy) { const r = O.L[id], img = cx.getImageData(r.x, r.y - 2, r.w, r.h + 2); cx.putImageData(img, r.x, r.y - 2 + dy); } }
+}
+// returns handled today (S.done): tally icon + number next to the pause button, at work only; pops when it goes up
+let tallyN = -1;
+function tally() {
+  let el = document.getElementById('tly');
+  const on = !!(X.S && X.S.phase == 'work' && !ui.title && !ui.board);
+  if (!on) { if (el) el.remove(); tallyN = -1; return; }
+  if (!el) { el = $('<span></span>', 'tly'); el.id = 'tly'; el.prepend(icoFit('tally', 32, 28)); ov.prepend(el); tallyN = -1; }
+  const n = X.S.done.length;
+  if (n != tallyN) { el.lastChild.textContent = n; if (tallyN >= 0 && n > tallyN && !RM()) replay(el, 'pop'); tallyN = n; }
 }
 const sceneRect = id => { const o = zones().find(x => x.id == id); return o && {x:o.x * SC, y:o.y * SC, w:o.w * SC, h:o.h * SC}; };
 

@@ -7,14 +7,14 @@ L.fresh = function (old) {
   const S = {v:2, phase:'board', job:null, day:0, sec:N.start, mood:'normal', clock:N.dayStart, checks:[], tricks:[], news:[],
     queue:[], cur:null, done:[], audits:[], letters:[], rechecked:false, ledger:null,
     ref:{on:false, debt:0, clean:0, shown:false, cleared:false}, badRef:{}, clue:L.clues(N.start), fired:false, firedDay:0,
-    tours:{}, runs:0, best:0, seed:Date.now(), seenPeople:{}};
+    tours:{}, runs:0, best:0, seed:Date.now(), seenPeople:{}, cash:N.cashStart, purse:null, redDays:0, cold:false, hungry:false, catSad:false, evicted:false};
   if (old) { S.seenPeople = {}; for (const id in old.seenPeople || {}) S.seenPeople[id] = old.seenPeople[id] - (old.day || 0);   // days carry over: the next job's day 1 is the day after
-    S.tours = old.tours || {}; S.runs = old.runs || 0; S.best = Math.max(old.best || 0, old.day || 0); S.badRef = Object.assign({}, old.badRef || {}); }
+    S.tours = old.tours || {}; S.runs = old.runs || 0; S.best = Math.max(old.best || 0, old.day || 0); S.badRef = Object.assign({}, old.badRef || {}); if (L.num(old.cash) && !old.evicted) { S.cash = old.cash; S.redDays = old.redDays || 0; } }   // evicted: start again with cashStart
   return S;
 };
 L.hire = function (S, id) {
   const j = JOBS[id]; if (!j || !j.open || S.phase != 'board') return false;
-  S.job = id; S.runs++; S.day = 0; S.fired = false; S.firedDay = 0; S.audits = []; S.letters = [];
+  S.job = id; S.runs++; S.day = 0; S.purse = null; S.fired = false; S.firedDay = 0; S.audits = []; S.letters = [];
   S.sec = N.start; S.ref = {on:false, debt:0, clean:0, shown:false, cleared:false};
   if (S.badRef[j.prof]) { S.sec = N.refStart; S.ref = {on:true, debt:N.start - N.refStart, clean:0, shown:false, cleared:false}; }
   S.clue = L.clues(S.sec);
@@ -26,15 +26,20 @@ L.add = function (S, d) {
   if (S.sec <= 0 && !S.fired) L.fire(S);
   return S.sec - b;
 };
-L.fire = function (S) { S.fired = true; S.firedDay = S.day; S.phase = 'fired'; S.cur = null; S.best = Math.max(S.best, S.day); S.clue = L.clues(0); S.badRef[L.job(S).prof] = 1; };
+L.fire = function (S) { S.fired = true; S.firedDay = S.day; S.phase = 'fired'; S.cur = null; S.best = Math.max(S.best, S.day); S.clue = L.clues(0); S.badRef[L.job(S).prof] = 1; if (!landing) { L.payDay(S, true); L.evening(S); } };
+let landing = false;   // morning letters: a firing pays once every letter of the day has landed
 L.toBoard = S => L.fresh(S);
 
 L.nextDay = function (S) {
+  if (L.evening(S)) return S;   // the evening just shown is counted first: the third red one in a row evicts
+  const p = S.purse && S.purse.day == S.day && S.purse.run == S.runs ? S.purse : null, sk = k => !!(p && p.rows.some(r => r.k == k && r.skip));
+  S.cold = sk('heat'); S.hungry = sk('food'); S.catSad = sk('cat');   // knock-ons last one day
   S.day++; L.prunePeople(S); S.clock = N.dayStart; S.done = []; S.rechecked = false; S.ledger = null; S.cur = null; S.letters = [];
   S.mood = MOODS[L.roll(MOOD_W(S.day))];
   S.checks = L.checksFor(S.day); S.tricks = L.tricksFor(S.day);
   S.news = S.day < 2 ? [] : CHECKS.filter(c => UNLOCK[c] == S.day).map(id => ({k:'check', id})).concat(TRICKS.filter(t => t[2] == S.day).map(t => ({k:'trick', id:t[0]})));
-  for (const a of S.audits) if (!a.landed && a.due <= S.day) L.land(S, a, false);
+  landing = true; try { for (const a of S.audits) if (!a.landed && a.due <= S.day) L.land(S, a, false); } finally { landing = false; }
+  if (S.fired) { L.payDay(S, true); L.evening(S); }
   S.queue = L.mkQueue(S);
   if (!S.fired) S.phase = 'morning';
   return S;
@@ -121,7 +126,52 @@ L.endDay = function (S) {
   S.phase = 'ledger';
   L.add(S, d);
   S.clue = L.clues(S.sec);
+  L.payDay(S, S.fired);
   return S.ledger;
+};
+// ---------- pay and bills ----------
+// A row = {k, n, amt}; k: wage, returns, clean, dock, fine, rent, heat, food, cat. Rows with amt 0 are left out,
+// except a skipped bill: {k, n, amt:0, skip:true, cost} (L.skipBill toggles heat, food and cat food on the evening sheet).
+L.num = v => typeof v == 'number' && isFinite(v);
+L.rentDay = S => S.day > 0 && S.day % N.rentEvery == 0;
+L.billsFor = S => [L.rentDay(S) && {k:'rent', n:1, amt:-N.billRent}, {k:'heat', n:1, amt:-N.billHeat}, {k:'food', n:1, amt:-N.billFood}, {k:'cat', n:1, amt:-N.billCat}].filter(r => r && r.amt);
+L.payFor = function (S, lg, fired) {
+  const rows = [], rs = (lg && lg.rows) || [];
+  if (!fired) {
+    const good = rs.filter(r => r.out == 'ok' || r.out == 'refuse' || r.out == 'bend').length, mis = rs.filter(r => r.out == 'bad').length;
+    const plus = N.wage + good * N.payPer + (lg && lg.clean ? N.payClean : 0);
+    rows.push({k:'wage', n:1, amt:N.wage}, {k:'returns', n:good, amt:good * N.payPer}, {k:'clean', n:1, amt:lg && lg.clean ? N.payClean : 0});
+    rows.push({k:'dock', n:mis, amt:-Math.min(plus, mis * N.payDock)});   // pay never goes below 0
+  }
+  const f = S.audits.filter(a => a.landed == S.day);
+  rows.push({k:'fine', n:f.length, amt:-f.reduce((t, a) => t + (a.own ? N.fineOwn : N.fine), 0)});
+  return rows.filter(r => r.amt);
+};
+L.payDay = function (S, fired) {
+  const p = S.purse; if (p && p.run == S.runs && p.day == S.day) return p;
+  if (!L.num(S.cash)) S.cash = N.cashStart;
+  const rows = L.payFor(S, fired ? null : S.ledger, fired).concat(L.billsFor(S)), before = S.cash;
+  S.cash = before + rows.reduce((t, r) => t + r.amt, 0);
+  return S.purse = {run:S.runs, day:S.day, fired:!!fired, rows, before, after:S.cash};
+};
+L.SKIP = ['heat', 'food', 'cat'];
+L.skipBill = function (S, k) {
+  const p = S.purse; if (!p || p.counted || p.fired || !L.SKIP.includes(k)) return null;
+  const r = p.rows.find(x => x.k == k); if (!r) return null;
+  if (r.skip) { r.amt = r.cost; delete r.skip; delete r.cost; } else { r.cost = r.amt; r.amt = 0; r.skip = true; }
+  p.after = p.before + p.rows.reduce((t, x) => t + x.amt, 0); S.cash = p.after;
+  return r;
+};
+// the red streak this purse would make (shown as warning dots before it counts)
+L.redNext = S => { const p = S.purse, n = S.redDays || 0; return !p || p.counted ? n : p.after < 0 ? n + 1 : 0; };
+// counts the day's evening once (its skips are final); returns true when it evicts
+L.evening = function (S) {
+  const p = S.purse; if (!p || p.counted || p.run != S.runs || p.day != S.day) return false;
+  S.redDays = L.redNext(S); p.counted = true;
+  if (S.redDays < N.redMax) return false;
+  S.evicted = true; S.redDays = 0;
+  if (!S.fired) { S.fired = true; S.firedDay = S.day; S.phase = 'fired'; S.cur = null; S.best = Math.max(S.best, S.day); }
+  return true;
 };
 // Reference: refs[profession] = {start, clean[3]}; stage 0 start, 1-2 a clean line, 3 cleared (last clean line).
 L.refs = S => { const r = C().refs || {}; return r[L.job(S).prof] || r.auditor || FB.refs.auditor; };

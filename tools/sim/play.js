@@ -1,7 +1,7 @@
 // Headless run of js/game/*.js (auditor rework): scripted players over 20 days, checks invariants. Run: node tools/sim/play.js
-// Options (env): RUNS=1000 games per player type; NO='{"badP":0.4}' overrides N for a tuning try.
+// "fired" counts any game over, evictions included. Options (env): RUNS=1000 games per player type; NO='{"badP":0.4}' overrides N for a tuning try.
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const root = path.join(__dirname, '../..');
+const root = process.env.GAMEROOT || path.join(__dirname, '../..');   // GAMEROOT=<dir> runs a patched copy of the game
 global.window = global;
 // same order as index.html; content.js is optional (the rules fall back to their own words)
 for (const f of ['js/content.js', 'js/game/rules.js', 'js/game/audit.js', 'js/game/people.js', 'js/game/day.js', 'js/game/save.js']) { const p = path.join(root, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); else if (f != 'js/content.js') throw new Error('missing ' + f); }
@@ -9,6 +9,52 @@ const L = window.AX.G, N = L.N;
 if (process.env.NO) Object.assign(N, JSON.parse(process.env.NO));
 const RUNS = +process.env.RUNS || 1000;
 let errs = 0; const err = m => { if (errs++ < 20) console.log('ERR', m); };
+// Money (Gus, "Pay and bills"): checked only once js/game/day.js has the pay functions; skipped cleanly before that.
+const MONEY = ['rentDay', 'billsFor', 'payFor', 'payDay'].every(f => typeof L[f] == 'function');
+if (!MONEY) console.log('money: checks skipped (L.payDay and friends not in js/game/day.js yet)');
+const PURSE_K = ['wage', 'returns', 'clean', 'dock', 'fine', 'rent', 'heat', 'food', 'cat'], PAY_K = ['wage', 'returns', 'clean', 'dock'];
+let built = null;   // per game: 'run:day' -> purses built (L.payDay must build exactly one per run and day)
+if (MONEY) { const pd = L.payDay; L.payDay = function (S, fired) { const before = S.purse, r = pd.apply(this, arguments);
+  if (built && S.purse && S.purse !== before) { const key = S.purse.run + ':' + S.purse.day; built[key] = (built[key] || 0) + 1; if (built[key] > 1) err('payDay built twice for ' + key); }
+  return r; }; }
+// Eviction (Director, 21 Dec 2026): L.evening(S) counts each purse once; N.redMax evenings in a row ending below 0 evict
+// (S.evicted, S.fired, phase 'fired'; no bad reference; the job board then starts again at cashStart with redDays 0).
+// The wrapper keeps its own streak and checks the game evicts exactly when it reaches redMax, never before.
+const EVICT = MONEY && typeof L.evening == 'function', SKIP = typeof L.skipBill == 'function';
+const BILL = {heat:'billHeat', food:'billFood', cat:'billCat'};
+let red = 0, evN = 0, skipN = 0;
+if (EVICT) { const ev = L.evening; L.evening = function (S) { const p = S.purse, counts = !!(p && !p.counted && p.run === S.runs && p.day === S.day);
+  const exp = counts ? (p.after < 0 ? red + 1 : 0) : red, r = ev.apply(this, arguments);
+  if (!counts && r) err('evening evicted without counting a purse');
+  if (counts) { if (!!r !== exp >= N.redMax) err('evening d' + S.day + ': evicted ' + r + ' after ' + exp + ' red evenings in a row');
+    if (r && !S.evicted) err('evicted but S.evicted not set');
+    if (S.redDays !== (r ? 0 : exp)) err('redDays ' + S.redDays + ' vs ' + exp);
+    red = r ? 0 : exp; if (r) evN++; }
+  return r; }; }
+// The purse for today: one built, rows sum to after - before, cash matches, no pay on a fired day, bills and rent right.
+function purse(S, where, fired) {
+  if (!MONEY) return;
+  if (!Number.isFinite(S.cash)) return err(where + ' cash not finite ' + S.cash);
+  const p = S.purse;
+  if (!p || p.run !== S.runs || p.day !== S.day) return err(where + ' no purse for run ' + S.runs + ' day ' + S.day + ' ' + JSON.stringify(p && {run:p.run, day:p.day}));
+  if (built[p.run + ':' + p.day] !== 1) err(where + ' purses built ' + built[p.run + ':' + p.day]);
+  const sum = p.rows.reduce((t, r) => t + r.amt, 0);
+  if (!Number.isFinite(sum) || Math.abs(p.after - p.before - sum) > 1e-9) err(where + ' purse rows ' + sum + ' vs after-before ' + (p.after - p.before));
+  if (p.after !== S.cash) err(where + ' purse.after ' + p.after + ' vs cash ' + S.cash);
+  if (p.rows.some(r => !PURSE_K.includes(r.k) || (!r.amt && !r.skip) || !Number.isFinite(r.amt))) err(where + ' bad purse row ' + JSON.stringify(p.rows));
+  if (p.rows.some(r => r.skip && (!BILL[r.k] || r.amt !== 0 || r.cost !== -N[BILL[r.k]] || p.fired))) err(where + ' skipped bill must cost 0 ' + JSON.stringify(p.rows));
+  if (!!p.fired !== !!fired) err(where + ' purse.fired ' + p.fired + ' vs ' + fired);
+  const paid = p.rows.filter(r => PAY_K.includes(r.k));
+  if (fired && paid.length) err(where + ' pay on a fired day ' + JSON.stringify(paid));
+  if (!fired && N.wage && !paid.some(r => r.k === 'wage')) err(where + ' no wage on a worked day');
+  if (paid.reduce((t, r) => t + r.amt, 0) < 0) err(where + ' pay below 0');
+  const bill = k => (p.rows.find(r => r.k === k) || {amt:0}).amt;
+  for (const k in BILL) { const r = p.rows.find(x => x.k === k); if (!(r && r.skip) && bill(k) !== -N[BILL[k]]) err(where + ' daily bill ' + k + ' ' + JSON.stringify(p.rows)); }
+  if (bill('rent') !== (S.day % N.rentEvery === 0 ? -N.billRent : 0)) err(where + ' rent on day ' + S.day);
+  const fines = S.audits.filter(a => a.landed === S.day), fr = p.rows.find(r => r.k === 'fine');
+  if (bill('fine') !== -fines.reduce((t, a) => t + (a.own ? N.fineOwn : N.fine), 0) || (fines.length && fr.n !== fines.length)) err(where + ' fines ' + JSON.stringify(fr) + ' vs ' + fines.length + ' landed');
+  const again = S.cash; L.payDay(S, fired); if (S.cash !== again) err(where + ' second payDay changed cash');
+}
 // mis = wrong call chance (per audit, +misChk per active check over 2), bend = follows a sticky, slow = chance an audit gets a 30 s distraction,
 // re = rechecks after a mistake, own = owns up when the envelope shows, sp = real seconds per audit: base + per active check + spread.
 // exploiter: bends every sticky for the +5 and then always owns up (tests whether bend + confess pays).
@@ -21,6 +67,7 @@ const TARGET = {careful:[0, 3], average:[15, 30], sloppy:[70, 100], bender:[60, 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function chk(S, where) {
   for (const k of ['sec', 'clock', 'day']) if (!Number.isFinite(S[k])) err(where + ' NaN ' + k);
+  if (MONEY && !Number.isFinite(S.cash)) err(where + ' cash not finite ' + S.cash);
   if (S.sec < 0 || S.sec > 100) err(where + ' sec out of range ' + S.sec);
   if (S.clock < N.dayStart || S.clock > N.dayEnd) err(where + ' clock ' + S.clock);
   for (const a of S.audits) {
@@ -44,16 +91,28 @@ function truth(a) {
   return L.CHECKS.filter(c => bad[c]);
 }
 function run(p, days) {
-  let S = L.fresh(null); L.hire(S, 'auditor');
+  let S = L.fresh(null); built = {}; red = 0; let refAtLedger = false;
+  if (MONEY && S.cash !== N.cashStart) err('fresh cash ' + S.cash);
+  L.hire(S, 'auditor');
   // private people: nobody comes back inside N.seenDays, across firings too (gd = days since the first hire)
   let off = 0; const seen = {}, regs = {};
-  let fired = 0, firstFire = 0, played = 0, cleanN = 0, left = 0, handled = 0, secs = [], taps = 0;
+  let fired = 0, evicts = 0, firstFire = 0, played = 0, cleanN = 0, left = 0, handled = 0, secs = [], taps = 0;
   while (played < days) {
     chk(S, 'morning d' + S.day);
     if (S.fired) {
-      fired++; firstFire = firstFire || played; off += S.day; S = L.toBoard(S);
-      if (S.phase !== 'board' || !S.badRef.auditor) err('board / bad reference after firing');
-      L.hire(S, 'auditor'); if (!S.ref.on) err('ref flag not set'); if (S.sec !== N.refStart) err('ref start'); continue;
+      const evicted = !!S.evicted; if (evicted) evicts++; const worked = !!(S.purse && !S.purse.fired);
+      purse(S, (evicted ? 'evicted' : 'fired') + ' d' + S.day, evicted ? !worked : true);
+      if (evicted && S.phase !== 'fired') err('evicted, phase ' + S.phase);
+      if (SKIP && L.skipBill(S, 'heat')) err('skipBill worked after the evening was counted / on a fired day');
+      if (evicted && worked && !!S.badRef.auditor !== refAtLedger) err('eviction changed the bad reference');
+      const cash = S.cash, rd = S.redDays; fired++; firstFire = firstFire || played; off += S.day; S = L.toBoard(S);
+      if (MONEY && S.purse !== null) err('purse across firing');
+      if (MONEY && !evicted && S.cash !== cash) err('cash across firing ' + cash + ' -> ' + S.cash);
+      if (EVICT && !evicted && S.redDays !== rd) err('redDays across firing ' + rd + ' -> ' + S.redDays);
+      if (evicted && (S.cash !== N.cashStart || S.redDays !== 0 || S.evicted)) err('after eviction cash ' + S.cash + ' redDays ' + S.redDays + ' evicted ' + S.evicted);
+      if (S.phase !== 'board' || (!evicted && !S.badRef.auditor)) err('board / bad reference after firing');
+      const hadRef = !!S.badRef.auditor;
+      L.hire(S, 'auditor'); if (S.ref.on !== hadRef) err('ref flag ' + S.ref.on + ' vs bad reference ' + hadRef); if (S.sec !== (hadRef ? N.refStart : N.start)) err('ref start'); continue;
     }
     L.startWork(S);
     for (let g = 0; g < 60 && S.phase === 'work'; g++) {
@@ -88,23 +147,28 @@ function run(p, days) {
     if (S.phase === 'work') L.tick(S, 1e9);
     if (S.fired) continue;
     if (S.phase !== 'ledger') err('no ledger, phase ' + S.phase);
+    if (SKIP) for (const k in BILL) if (Math.random() < .15) { skipN++; const r = L.skipBill(S, k); if (!r || !r.skip) err('skipBill ' + k + ' failed');
+      if (Math.random() < .2) { const c = S.cash; L.skipBill(S, k); if (S.cash !== c - N[BILL[k]] || r.skip || r.amt !== -N[BILL[k]]) err('unskip ' + k); } }
+    purse(S, 'ledger d' + S.day, false); refAtLedger = !!S.badRef.auditor;
     played++;
     if (S.ledger.clean) cleanN++; left += S.ledger.unf; secs.push(S.sec);
     L.nextDay(S);
     const js = JSON.stringify(S); if (js.includes('NaN')) err('NaN in save');
     const S2 = JSON.parse(js); if (S2.day !== S.day) err('save roundtrip');
+    if (MONEY && S2.cash !== S.cash) err('cash save roundtrip');
+    if (EVICT && (S2.redDays !== S.redDays || S2.evicted !== S.evicted)) err('redDays/evicted save roundtrip');
   }
-  return {fired, firstFire, cleanN, left, played, handled, taps, sec10:secs[9], sec20:secs[19]};
+  return {fired, evicts, firstFire, cleanN, left, played, handled, taps, sec10:secs[9], sec20:secs[19]};
 }
 const med = a => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : '-'; };
 const q = (a, f) => { a = a.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.floor(f * (a.length - 1))] : '-'; };
 console.log(RUNS + ' games of 20 days per player type');
 for (const k in P) {
-  let f = 0, ff = [], R = RUNS, cl = 0, lf = 0, pd = 0, hd = 0, tp = 0, s10 = [], s20 = [];
-  for (let i = 0; i < R; i++) { const r = run(P[k], 20); if (r.fired) { f++; ff.push(r.firstFire); } cl += r.cleanN; lf += r.left; pd += r.played; hd += r.handled; tp += r.taps; s10.push(r.sec10); s20.push(r.sec20); }
+  let f = 0, ev = 0, ff = [], R = RUNS, cl = 0, lf = 0, pd = 0, hd = 0, tp = 0, s10 = [], s20 = [];
+  for (let i = 0; i < R; i++) { const r = run(P[k], 20); if (r.evicts) ev++; if (r.fired) { f++; ff.push(r.firstFire); } cl += r.cleanN; lf += r.left; pd += r.played; hd += r.handled; tp += r.taps; s10.push(r.sec10); s20.push(r.sec20); }
   ff.sort((a, b) => a - b);
   const pc = f / R * 100, t = TARGET[k], band = t ? (pc >= t[0] && pc <= t[1] ? ' in band' : ' OUT of band ' + t[0] + '-' + t[1] + '%') : '';
-  console.log(k.padEnd(9), 'fired', (pc.toFixed(0) + '%').padStart(4) + band.padEnd(20), 'median first firing day', String(ff.length ? ff[ff.length >> 1] + 1 : '-').padStart(2),
+  console.log(k.padEnd(9), 'fired', (pc.toFixed(0) + '%').padStart(4) + band.padEnd(20), 'median first firing day', String(ff.length ? ff[ff.length >> 1] + 1 : '-').padStart(2), '| evicted at least once', (ev / R * 100).toFixed(0) + '% (play.js players do ~3 returns a day; phone.js is the money yardstick)',
     '| clean days', (cl / pd * 100).toFixed(0) + '%', 'audits/day', (hd / pd).toFixed(1), 'taps/audit', (tp / hd).toFixed(2), 'leftovers/day', (lf / pd).toFixed(1), '| security d10 p10/med/p90', q(s10, .1), med(s10), q(s10, .9), 'd20 med', med(s20));
 }
 // Mood weights sanity
@@ -146,6 +210,10 @@ L.JOBS.auditor.subject = 'person';
   store.axin_save = JSON.stringify({v:1, day:6, sec:40, phase:'work', rules:['pets'], queue:[{kind:'expense'}], tours:{desk:1, sticky:1}, runs:2, best:6});
   const o = L.load(); if (!o || o.phase !== 'board' || o.v !== 2 || o.tours.desk || !o.tours.sticky) err('v1 save load ' + JSON.stringify(o && {phase:o.phase, tours:o.tours}));
   L.hire(o, 'auditor'); L.save(o); const o2 = L.load(); if (!o2 || o2.day !== 1 || o2.phase !== 'morning') err('v2 roundtrip');
+  if (MONEY) { if (o.cash !== N.cashStart) err('v1 save cash ' + o.cash);
+    const nc = JSON.parse(store.axin_save); delete nc.cash; delete nc.purse; store.axin_save = JSON.stringify(nc); const o3 = L.load(); if (!o3 || o3.cash !== N.cashStart || o3.purse !== null) err('v2 save without cash ' + (o3 && o3.cash));
+    nc.cash = 'x'; store.axin_save = JSON.stringify(nc); const o4 = L.load(); if (!o4 || o4.cash !== N.cashStart) err('v2 save with bad cash ' + (o4 && o4.cash)); }
   store.axin_save = '{bad json'; if (L.load() !== null) err('bad json load'); delete global.localStorage; }
+if (MONEY) console.log('money: checked' + (EVICT ? ', ' + evN + ' evictions checked' : ', eviction not in the game yet') + (SKIP ? ', ' + skipN + ' skipped bills' : ''));
 console.log('errs', errs);
 process.exit(errs ? 1 : 0);

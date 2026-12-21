@@ -44,7 +44,26 @@ const files = (fs.readFileSync(path.join(groot, 'index.html'), 'utf8').match(/js
 if (!files.some(f => f.startsWith('js/game/'))) files.push('js/game.js');   // before the module split
 for (const f of files) { const p = path.join(groot, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); }
 const L = window.AX.G, N = L.N;
+// Money (Gus, "Pay and bills" in docs/game-design.md): read from the real game (S.cash after L.payDay) once js/game/day.js has
+// L.payDay; until then (or with MONEY=mirror) a mirror of the spec runs here, using N's money keys or the doc's values (MD).
+// Director, 21 Dec 2026: rent is daily (billRent 11, rentEvery 1; the sim reads both from N, so NO='{"billRent":11,"rentEvery":1}' runs
+// it before the game has it); heat, food and cat food can be skipped on the evening sheet (a skipped bill costs 0); redMax evenings in a
+// row below zero = evicted, game over. With the real game the sim skips through L.skipBill and asks L.evening(S) (counts the evening,
+// true = evicted); it also keeps its own streak and reports any disagreement with S.redDays. Without them the mirror does both.
+// Sim players never skip bills, except "frugal" (skips heat when the evening starts below 15) and "skipper" (skips all three every night).
+const MD = {cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:11, rentEvery:1, redMax:3};
+for (const k in MD) if (!(k in N)) N[k] = MD[k];   // fills only keys the game lacks (the mirror reads them; NO= can override them)
 if (process.env.NO) { const o = JSON.parse(process.env.NO); if (o.refuse) o.refuse = Object.assign({}, N.refuse, o.refuse); Object.assign(N, o); }
+const REALMONEY = typeof L.payDay == 'function' && process.env.MONEY != 'mirror';
+console.log('money:', REALMONEY ? 'real game (L.payDay, S.cash)' : 'MIRROR of the spec (' + (typeof L.payDay == 'function' ? 'MONEY=mirror' : 'L.payDay not in the game yet') + ')');
+// One money day by the spec: pay (wage + returns + clean - docked, floored at 0, none when fired) - fines landed today - bills.
+function mirrorDay(S, lg, fired, skip) {
+  skip = skip || {};
+  const ok = lg.rows.filter(r => r.out == 'ok' || r.out == 'refuse' || r.out == 'bend').length;
+  const pay = fired ? 0 : Math.max(0, N.wage + N.payPer * ok - N.payDock * lg.mis + (lg.clean ? N.payClean : 0));
+  const fines = S.audits.filter(a => a.landed == S.day).reduce((t, a) => t + (a.own ? N.fineOwn : N.fine), 0);
+  return pay - fines - (skip.food ? 0 : N.billFood) - (skip.cat ? 0 : N.billCat) - (skip.heat ? 0 : N.billHeat) - (S.day % N.rentEvery == 0 ? N.billRent : 0);
+}
 const RUNS = +process.env.RUNS || 2000, DAYS = 20, SPDX = +process.env.SPD || 1, MISSX = +process.env.MISS || 1;   // SPD / MISS: scale every player's reading time / misses (sensitivity)
 const lognorm = s => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.exp(s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)); };
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -61,6 +80,8 @@ const P = {
   sloppy:   {spd:.85,  miss:2,  skim:.25, dis:.12, bend:.8, own:.1, re:.05},
   bender:   {spd:1.25, miss:.4, skim:0,   dis:.03, bend:1,  own:0,  re:.4, decide:1.6},   // careful reader who obeys every sticky
   exploiter:{spd:1.0,  miss:.4, skim:0,   dis:.03, bend:1,  own:1,  re:.4},              // bends for the +5, always owns up
+  frugal:   {spd:1.0,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2, skip:['heat'], skipBelow:15},   // average who skips heat when the evening starts below 15
+  skipper:  {spd:1.0,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2, skip:['heat', 'food', 'cat'], skipBelow:1e9},   // average who skips every bill it can, every night (exploit check)
   skipSum:  {spd:1.0,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2, noSum:5},     // average who stops adding from the 2-digit day
   avgSlow:  {spd:1.2,  miss:1,  skim:.05, dis:.06, bend:.4, own:.3, re:.2},              // sensitivity: 20% slower reader
   avgErr:   {spd:1.0,  miss:1.4, skim:.05, dis:.06, bend:.4, own:.3, re:.2},             // sensitivity: 40% more misses
@@ -119,11 +140,22 @@ function run(p, ref) {
   L.hire(S, 'auditor');
   const me = {spd:lognorm(.15), stickies:0, letters:0};
   const R = {fired:0, cause:null, days:[], mis:{}, misChk:{}, secs:{}, slow:0, aud:0, lost:{mis:0, slow:0, left:0, refuse:0, letter:0, own:0}};
+  const real = REALMONEY && (!p.skip || typeof L.skipBill == 'function'), realEv = real && typeof L.evening == 'function';
+  R.cash = real ? S.cash : N.cashStart; R.cashd = {}; R.minc = R.cash; R.red = 0; R.evicted = 0; R.redMis = 0;
+  const NOLG = {rows:[], mis:0, clean:false};
+  const payNow = (lg, fired) => {
+    const skip = {}; if (p.skip && !fired && R.cash < p.skipBelow) p.skip.forEach(k => skip[k] = 1);   // R.cash = the balance the evening starts from
+    if (real) { for (const k in skip) L.skipBill(S, k); R.cash = S.cash; } else R.cash += mirrorDay(S, fired ? NOLG : lg, fired, skip);
+    R.cashd[S.day] = R.cash; R.minc = Math.min(R.minc, R.cash);
+    R.red = R.cash < 0 ? R.red + 1 : 0;   // a fired day's purse counts as an evening too (as in the game)
+    if (realEv) { if (!fired) L.evening(S); if (S.redDays !== (R.red >= N.redMax ? 0 : R.red)) R.redMis++; if (S.evicted) R.evicted = S.day; }
+    else if (R.red >= N.redMax) R.evicted = S.day;
+  };
   let lastCause = null;
   while (S.day <= DAYS) {
     // morning: letters landed in nextDay (an inspector hit)
     const landed = S.letters.length; if (landed) { me.letters += landed; R.lost.letter += landed * -N.audit; }
-    if (S.fired) { R.fired = S.day; R.cause = 'letter'; break; }
+    if (S.fired) { R.fired = S.day; R.cause = 'letter'; payNow(NOLG, true); break; }
     const pay = {bendP:p.stopAfter != null && me.letters ? p.stopAfter : p.bend};
     L.startWork(S);
     let mis = 0, handled = 0;
@@ -159,11 +191,12 @@ function run(p, ref) {
       }
       if (S.fired) break;
     }
-    if (S.fired) { R.fired = S.day; R.cause = lastCause || 'other'; break; }
+    if (S.fired) { R.fired = S.day; R.cause = lastCause || 'other'; payNow(NOLG, true); break; }
     if (S.phase == 'work') L.tick(S, 1e9);
-    const lg = S.ledger;
+    const lg = S.ledger; payNow(lg, S.fired);
     R.lost.left += Math.min(-N.unfinishedCap, lg.unf * -N.unfinished);
     R.aud += handled;
+    if (R.evicted) break;   // three red evenings in a row: game over
     if (S.fired || S.sec <= 0) { R.fired = S.day; R.cause = 'day end (leftovers)'; break; }
     R.days.push({d:S.day, clean:lg.clean, sec:S.sec, mis:lg.mis});
     if (S.day == DAYS) break;
@@ -174,12 +207,13 @@ function run(p, ref) {
 
 const q = (a, f) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.floor(f * (a.length - 1))] : null; };
 const fmt = x => x == null ? '-' : x > DAYS ? '>20' : String(x);
-const out = {};
+const out = {}, MONEYS = {};
 for (const k of TYPES) for (const ref of process.env.REF && ['careful', 'average'].includes(k) ? [false, true] : [false]) {
   const p = P[k], firedDays = [], byDay = Array(DAYS + 2).fill(0), causes = {}, misT = {}, misC = {}, secs = {}, d10 = [], d20 = [];
   let clean = 0, days = 0, slow = 0, aud = 0; const lost = {mis:0, slow:0, left:0, refuse:0, letter:0, own:0};
+  const rs = []; MONEYS[(ref ? 'REF ' : '') + k] = rs;
   for (let i = 0; i < RUNS; i++) {
-    const r = run(p, ref);
+    const r = run(p, ref); rs.push(r);
     firedDays.push(r.fired || DAYS + 1); if (r.fired) { byDay[r.fired]++; const c = r.cause.replace(/:d\d+$/, ''); causes[c] = (causes[c] || 0) + 1; }
     for (const x of r.days) { days++; if (x.clean) clean++; if (x.d == 10) d10.push(x.sec); if (x.d == 20) d20.push(x.sec); }
     for (const t in r.mis) misT[t] = (misT[t] || 0) + r.mis[t];
@@ -208,3 +242,30 @@ for (const k of TYPES) for (const ref of process.env.REF && ['careful', 'average
   }
 }
 if (process.env.JSON) console.log(JSON.stringify(out));
+
+// Money per player type: cash at the end of day 5/10/20 (games still in the job that day; n = how many), p10/median/p90,
+// and the share of games whose balance ever went below zero (up to the firing, if any).
+const mq = {};
+for (const k in MONEYS) { const rs = MONEYS[k];
+  const at = d => { const v = rs.filter(r => r.cashd[d] != null).map(r => r.cashd[d]); mq[k + d] = v.length ? q(v, .5) : null; return v.length ? (q(v, .1) + '/' + q(v, .5) + '/' + q(v, .9)).padEnd(13) + ('n' + v.length).padEnd(6) : '-'.padEnd(19); };
+  const red = rs.filter(r => r.minc < 0).length / rs.length * 100, ev = rs.filter(r => r.evicted).length / rs.length * 100, fi = rs.filter(r => r.fired && !r.evicted).length / rs.length * 100;
+  const evd = rs.filter(r => r.evicted).map(r => r.evicted), mis = rs.reduce((t, r) => t + r.redMis, 0);
+  mq[k + 'red'] = red; mq[k + 'ev'] = ev;
+  console.log('MONEY', k.padEnd(13), 'cash p10/med/p90 d5', at(5), 'd10', at(10), 'd20', at(20), '| ever below 0', (red.toFixed(0) + '%').padStart(4),
+    '| fired', (fi.toFixed(0) + '%').padStart(4), 'evicted', (ev.toFixed(1) + '%').padStart(5), evd.length ? 'on day p10/med/p90 ' + q(evd, .1) + '/' + q(evd, .5) + '/' + q(evd, .9) : '',
+    mis ? '| S.redDays differs from the sim ' + mis + 'x' : ''); }
+// Gus's targets: careful saves and is never red; average d10->d20 median within +-10 and 5-20% ever red; sloppy below average;
+// bender loses money from d10 to d20; exploiter ends no richer than careful.
+{ const v = [], has = k => k in MONEYS, m = (k, d) => mq[k + d];
+  if (has('careful')) v.push('careful ' + (m('careful', 20) > m('careful', 5) && mq.carefulred < 1 ? 'ok' : 'MISS'));
+  if (has('average')) v.push('average ' + (m('average', 20) != null && Math.abs(m('average', 20) - m('average', 10)) <= 10 && mq.averagered >= 5 && mq.averagered <= 20 ? 'ok' : 'MISS'));
+  if (has('sloppy') && has('average')) v.push('sloppy ' + ([5, 10].every(d => m('sloppy', d) == null || m('sloppy', d) < m('average', d)) ? 'ok' : 'MISS'));
+  if (has('bender')) v.push('bender ' + (m('bender', 20) != null && m('bender', 20) < m('bender', 10) ? 'ok' : 'MISS'));
+  if (has('exploiter') && has('careful')) v.push('exploiter ' + (m('exploiter', 20) <= m('careful', 20) ? 'ok' : 'MISS'));
+  if (v.length) console.log('MONEY targets (cash):', v.join(', '));
+  // Eviction targets (Penny, 21 Dec 2026): careful never, average rarely (<5%), sloppy and bender sometimes.
+  const e = [];
+  if (has('careful')) e.push('careful ' + (mq.carefulev == 0 ? 'ok' : 'MISS'));
+  if (has('average')) e.push('average ' + (mq.averageev < 5 ? 'ok' : 'MISS'));
+  for (const k of ['sloppy', 'bender']) if (has(k)) e.push(k + ' ' + (mq[k + 'ev'] > 0 ? 'ok' : 'MISS'));
+  if (e.length) console.log('MONEY targets (eviction):', e.join(', ')); }

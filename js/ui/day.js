@@ -96,11 +96,70 @@ function ledger() {
   [...lr.children].forEach((d, i) => { d.classList.add('rin'); d.style.animationDelay = (120 + i * step) + 'ms'; });
   const sg = el.querySelector('.sign'); sg.classList.add('pop'); sg.style.animationDelay = (160 + nr * step) + 'ms';
   sg.appendChild(ico('boss_' + lg.sign, 1.5));
-  sg.insertAdjacentHTML('beforeend', `<span>${esc(pick((C().daysheet || {})[lg.sign]))}</span>`);
+  const ds = C().daysheet || {}, red = X.S.cash < 0 && ds.red && ds.red.length;   // a red purse: the boss notices that instead
+  sg.insertAdjacentHTML('beforeend', `<span>${esc(pick(red ? ds.red : ds[lg.sign]))}</span>`);
   const go = btn('go', '&#8962;'); el.appendChild(go);
-  go.onclick = () => { closeModal(); G.nextDay(X.S); G.save(X.S); morning(); };
+  go.onclick = () => { if (ui.tour) return; closeModal(); G.payDay(X.S, X.S.fired); G.save(X.S); evening(() => { closeModal(); G.nextDay(X.S); G.save(X.S); X.S.evicted ? fired() : morning(); }); };
   modal(el, false);
   if (!X.S.tours.endday) setTimeout(() => X.tour('endday'), 300);
+}
+
+// ---------- evening: pay and bills (S.purse, G.payDay) ----------
+// money icons from AX.ART when drawn, else 10x10 code glyphs (# ink, o fill, w light)
+const MPIX = {
+  ico_wage:['..........', '##########', '#oo#..#oo#', '#ooo##ooo#', '#oooooooo#', '#ooo##ooo#', '#ooo##ooo#', '#oooooooo#', '##########', '..........'],
+  ico_star:['....#.....', '...#o#....', '...#o#....', '####o####.', '#ooooooo#.', '.#ooooo#..', '..#ooo#...', '.#oo#oo#..', '.#o#.#o#..', '.##...##..'],
+  ico_rent:['....##....', '...#oo#...', '..#oooo#..', '.#oooooo#.', '##########', '.#oooooo#.', '.#o##oo#..', '.#o##oo#..', '.#o##oo#..', '.########.'],
+  ico_heat:['..........', '.#.#.#.#..', '########..', '#o#o#o#o#.', '#o#o#o#o##', '#o#o#o#o##', '#o#o#o#o#.', '########..', '.#.....#..', '..........'],
+  ico_food:['..........', '..######..', '.#wwwwww#.', '.########.', '.#oooooo#.', '.#owwwwo#.', '.#owwwwo#.', '.#oooooo#.', '.########.', '..........'],
+  ico_catfood:['..........', '..#....#..', '..##..##..', '..######..', '..#.##.#..', '...####...', '##########', '#oooooooo#', '.#oooooo#.', '..######..'],
+  ico_coin:['...####...', '..#oooo#..', '.#oowwoo#.', '#oow##ooo#', '#oo#oooo##', '#oo#oooo##', '#oow##oo##', '.#oooooo#.', '..#oooo#..', '...####...']};
+const MPC = {ico_wage:['#c9a36a', '#fff'], ico_star:['#f2c232', '#fff6c0'], ico_rent:['#c0392b', '#fff'], ico_heat:['#e8e2d4', '#fff'], ico_food:['#c0392b', '#e8e2d4'], ico_catfood:['#3a6aa8', '#fff'], ico_coin:['#e0b030', '#fff3b0']};
+function mIco(n, px) {
+  if (has(n)) return icoFit(n, px, px);
+  const c = document.createElement('canvas'); c.width = c.height = 10; c.className = 'ic'; c.style.width = c.style.height = px + 'px';
+  const g = c.getContext('2d'), m = MPIX[n] || [], f = MPC[n] || ['#999', '#fff'];
+  m.forEach((r, y) => [...r].forEach((ch, x) => { const col = ch == '#' ? '#2b1d10' : ch == 'o' ? f[0] : ch == 'w' ? f[1] : null; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }));
+  return c;
+}
+const MICO = {wage:'ico_wage', returns:'ico_tick', clean:'ico_star', dock:'ico_cross', fine:'letter', rent:'ico_rent', heat:'ico_heat', food:'ico_food', cat:'ico_catfood'};
+const MCNT = {returns:1, dock:1, fine:1};
+const money = v => { v = Math.round(v); return (v < 0 ? '\u2212' : '') + Math.abs(v); };
+const amtTxt = r => r.skip ? '0' : (r.amt > 0 ? '+' : '') + money(r.amt);
+function evening(done) {
+  const p = X.S.purse; if (!p) return done();
+  const el = $('<div class="mr"></div>', 'ledger eve drop'), mr = el.querySelector('.mr');
+  const b = $(`<span class="mi"></span><span class="rd"></span><span class="mv">${money(p.before)}</span>`, 'mbal' + (p.before < 0 ? ' neg' : ''));
+  b.firstChild.appendChild(mIco('ico_coin', 40));
+  const mv = b.querySelector('.mv'), rd = b.querySelector('.rd'), live = () => X.S && X.S.purse == p && el.isConnected;
+  // red evenings in a row so far (this one included): one dot each, out of N.redMax
+  const dots = () => { const n = G.redNext(X.S); rd.innerHTML = n ? '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(Math.max(0, N.redMax - n)) : ''; };
+  // the balance counts from one value to another, a coin per tick; cash when it lands, broke after it when red
+  let cnt = 0, shown = p.before;
+  const count = (from, to) => {
+    const id = ++cnt, fin = () => { shown = to; mv.textContent = money(to); b.classList.toggle('neg', to < 0); dots(); sfx('cash'); if (to < 0) setTimeout(() => live() && sfx('broke'), 250); };
+    if (RM() || from == to) return fin();
+    const s = performance.now(), ms = Math.min(600, 150 + Math.abs(to - from) * 20); let lt = 0;
+    const f = now => { if (!live() || id != cnt) return; const k = Math.min(1, (now - s) / ms); shown = from + (to - from) * k; mv.textContent = money(shown); b.classList.toggle('neg', shown < 0);
+      if (k >= 1) return fin(); if (now - lt >= 65) { lt = now; sfx('coin'); } requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  };
+  p.rows.forEach(r => {
+    const d = $(`<span class="mi"></span><span class="mn">${MCNT[r.k] ? '\u00d7' + r.n : ''}</span><span class="ma">${amtTxt(r)}</span>`, 'mrow ' + (r.amt < 0 || r.skip ? 'neg' : 'pos') + (r.skip ? ' skip' : ''));
+    d.dataset.k = r.k; d.firstChild.appendChild(mIco(MICO[r.k], 30)); mr.appendChild(d);
+    // heat, food and cat food: tap to skip (or pay again); rent can't be skipped
+    if (G.SKIP.includes(r.k) && !p.fired) { d.classList.add('tg'); d.onclick = () => { if (ui.tour || !live() || !G.skipBill(X.S, r.k)) return; d.classList.toggle('skip', !!r.skip); d.querySelector('.ma').textContent = amtTxt(r); sfx('tk'); G.save(X.S); count(shown, p.after); }; }
+  });
+  el.appendChild(b);
+  const go = btn('go', '&#8962;'); el.appendChild(go);
+  go.onclick = () => { if (!ui.tour) done(); };
+  // juice: rows write in, then the balance counts from old to new
+  const rows = [...mr.children], step = Math.min(70, Math.floor(420 / Math.max(1, rows.length))), t0 = 120 + rows.length * step;
+  rows.forEach((d, i) => { d.classList.add('rin'); d.style.animationDelay = (120 + i * step) + 'ms'; });
+  sfx('paper');
+  setTimeout(() => live() && count(p.before, p.after), t0);
+  modal(el, false);
+  if (!X.S.tours.evening) setTimeout(() => live() && X.tour('evening'), t0 + (RM() ? 100 : 700));   // after the count
 }
 
 // ---------- fired, bad reference ----------
@@ -108,8 +167,9 @@ function tallyHtml(n) { let h = ''; for (let i = 0; i < n; i += 5) { const k = M
 function fired(quiet) {
   clearOv([document.getElementById('pz')]); ui.card = null; X.S.phase = 'fired'; G.save(X.S);
   if (quiet !== true) sfx('fired');
-  const el = $(`<div>${esc(G.refs(X.S).start)}</div><div class="tally">${tallyHtml(X.S.firedDay || X.S.day)}</div>`, 'refc drop');
-  const sg = $('', 'fsg'); sg.appendChild(ico('boss_scowl', 1.5)); el.appendChild(sg);
+  // evicted (three red evenings): the landlord's note and the house instead of the reference and the boss
+  const ev = X.S.evicted, el = $(`<div>${esc(ev ? pick(C().evicted || ['']) : G.refs(X.S).start)}</div><div class="tally">${tallyHtml(X.S.firedDay || X.S.day)}</div>`, 'refc drop' + (ev ? ' evict' : ''));
+  const sg = $('', 'fsg'); sg.appendChild(ev ? mIco('ico_rent', 48) : ico('boss_scowl', 1.5)); el.appendChild(sg);
   const d = $('', 'dim fired'); d.appendChild(el);
   const bx = btn('boxb'), r = X.sceneRect('box') || {x:111, y:450, w:168, h:180};
   bx.style.cssText = `position:absolute;left:${r.x - 10}px;top:${r.y - 10}px;width:${r.w + 20}px;height:${r.h + 20}px`;
@@ -129,5 +189,5 @@ function refCard() {
   modal($(s == 0 ? esc(r.start) : `<s>${esc(r.start)}</s><br>${esc(r.clean[s - 1] || '')}`, 'refc'));
 }
 
-Object.assign(X, {morning, greet, workTours, newChk, letter, checkBook, allChecks, replayEl, ledger, fired, refRead, refCard});
+Object.assign(X, {morning, greet, workTours, newChk, letter, checkBook, allChecks, replayEl, ledger, evening, mIco, fired, refRead, refCard});
 })();

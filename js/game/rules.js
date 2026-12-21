@@ -17,6 +17,10 @@ const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slow
  par:60, parPer:16, slowStep:40, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:250, badP:.45, startAudits:3, maxAudits:10, refClean:3,
  refillAt:3, refillN:3, twoP:.3, twoDay:10, revP:.3, revDay:6, newTrickW:2,
  seenDays:10, pool:400, regP:.1, regPerDay:1,
+ // Pay and bills (docs/game-design.md, Gus): the purse starts at cashStart; pay = wage + payPer a good return + payClean a clean day - payDock a mistake (floored at 0);
+ // fine (fineOwn if owned up) per letter that landed today; bills every evening (heat, food, cat food can be skipped), rent every rentEvery days (Director: daily).
+ // Evicted (game over) after redMax evenings in a row ending below 0.
+ cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:11, rentEvery:1, redMax:3,
  // sum ramp, the row for the latest day <= today: [from day, lines min, lines max, amount min, amount max, total max (0 = none), sum_off by up to]
  sumRamp:[[1, 2, 2, 1, 5, 10, 2], [3, 3, 3, 1, 9, 19, 3], [5, 3, 3, 10, 40, 0, 3], [6, 3, 3, 10, 60, 0, 3], [7, 3, 4, 10, 99, 0, 3], [9, 4, 4, 10, 99, 0, 3]]};
 const MOODS = ['happy', 'normal', 'grim'];
@@ -46,7 +50,7 @@ const FB = {taxpayers:[{id:'tuck', name:'Mr. Fennimore Tuck', face:'tuck', cat:'
  jobs:[{id:'auditor', title:'Auditor', firm:"Axin' ur Taxin'", blurb:''}], hired:'HIRED', stickies:{pass:['Pass this? P-H.'], reject:['Reject this? P-H.']},
  letters:{passed:['Re {company}: {check}.'], rejected:['Re {company}: it was fine.']}, ownUp:['Noted.'], tours:[],
  refs:{auditor:{start:'Enthusiastic. About lunch.', clean:['Enthusiastic. About lunch.', 'Enthusiastic. About lunch.', 'Adequate. Still lunch.']}}, refRead:['"{ref}"'],
- daysheet:{smile:['Off you pop.'], neutral:['Goodnight.'], scowl:['Go.']}, greet:{happy:['Morning!'], normal:['Morning.'], grim:['Audits.']}, biscuits:['Biscuit?'],
+ evicted:['Keys on the hook, please.'], daysheet:{smile:['Off you pop.'], neutral:['Goodnight.'], scowl:['Go.'], red:['Mind the pennies.']}, greet:{happy:['Morning!'], normal:['Morning.'], grim:['Audits.']}, biscuits:['Biscuit?'],
  ui:{pass:'PASS', reject:'REJECT', apply:'Apply', yearEnd:'Year end', filed:'Filed', due:'Due', received:'RECEIVED', total:'Total', directors:'Directors', form:'Form', sizes:{sole:'S', partnership:'M', limited:'L'}, days:['Mon', 'Tue', 'Wed', 'Thu', 'Fri']}};
 CHECKS.forEach(c => FB.checks[c] = {title:c, line:c});
 TRICKS.forEach(t => FB.tricks[t[0]] = {check:t[1], line:t[0]});

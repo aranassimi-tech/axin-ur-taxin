@@ -79,6 +79,7 @@
     rule_total: [16, 16], rule_late: [16, 16], rule_grace: [16, 16], rule_morale: [16, 16], rule_signature: [16, 16],
     ledger: [120, 150],
     ico_tick: [10, 10], ico_cross: [10, 10], ico_sticky: [10, 10], ico_clock: [10, 10], ico_drawer: [10, 10],
+    ico_wage: [10, 10], ico_star: [10, 10], ico_rent: [10, 10], ico_heat: [10, 10], ico_food: [10, 10], ico_catfood: [10, 10], ico_coin: [10, 10],
     box: [56, 40], box_packed: [56, 60], refcard: [64, 40], strike: [40, 6], tally: [16, 14],
     tp_tuck: [32, 32], tp_1: [32, 32], tp_2: [32, 32], tp_3: [32, 32], tp_4: [32, 32], tp_5: [32, 32], tp_6: [32, 32], tp_7: [32, 32],
     // build 12: the boss's clues on the window sill (seen above an open return), check icons, signatures, job board icons
@@ -837,6 +838,86 @@
   art.ico_sticky = p => { p(0, 0, C.O, 10, 10); p(1, 1, C.S0, 8, 8); p(1, 1, C.S1, 8, 2); p(6, 6, C.S2, 3, 3); p(6, 6, C.O, 1, 3); p(6, 6, C.O, 3, 1); };
   art.ico_clock = p => { p(3, 0, C.O, 4, 10); p(0, 3, C.O, 10, 4); p(1, 1, C.O, 8, 8); p(2, 2, C.P0, 6, 6); p(3, 1, C.P0, 4, 8); p(1, 3, C.P0, 8, 4); p(4, 2, C.O, 1, 3); p(4, 4, C.O, 3, 1); };
   art.ico_drawer = p => { p(0, 1, C.O, 10, 8); p(1, 2, C.M2, 8, 6); p(1, 2, C.M1, 8, 1); p(3, 4, C.O, 4, 2); p(4, 4, C.brass, 2, 1); p(0, 9, C.M3, 10, 1); };
+  // evening pay sheet icons (10x10, build 13): money in, bills out
+  const icoG = (p, rows, k) => rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const c = k[r[x]]; if (c) p(x, y, c); } });
+  const icoK = { o: C.O, B: C.brass2, b: C.brass, m: C.M2, M: C.M3 };
+  art.ico_coin = p => icoG(p, [
+    '..oooooo..',
+    '.obbbbbbo.',
+    'obBBbbbbmo',
+    'obBmmmbbmo',
+    'obBmbbbbmo',
+    'obbmbbbbmo',
+    'obbmmmbbmo',
+    'obbbbbbmmo',
+    '.ommmmmmo.',
+    '..oooooo..'], icoK);
+  art.ico_wage = p => icoG(p, [
+    'oooooooo..',
+    'oKkkkkKo..',
+    'okKkkKko..',
+    'okkKKkko..',
+    'okkkkoooo.',
+    'okkkoBBbbo',
+    'okkkoBbbmo',
+    'ooooobbbmo',
+    '....obmmmo',
+    '.....oooo.'], Object.assign({ k: C.kraft, K: C.kraft3 }, icoK));
+  art.ico_star = p => icoG(p, [
+    '....oo....',
+    '...oaSo...',
+    '...oaSo...',
+    'ooooaSSooo',
+    'oaaaSSSSSo',
+    '.oSSSSSSo.',
+    '..oSSSSDo.',
+    '..oSSDSDo.',
+    '.oSDooDDDo',
+    '.ooo..oooo'], { o: C.O, a: C.S0, S: C.S1, D: C.S2 });
+  art.ico_rent = p => icoG(p, [
+    '....oo....',
+    '...oRRo...',
+    '..oRrrRo..',
+    '.oRrrrrRo.',
+    'oRrrrrrrRo',
+    'oooooooooo',
+    '.oWWWWWWo.',
+    '.ouWoooWo.',
+    '.oWWoDoVo.',
+    '.oooooooo.'], { o: C.O, R: C.T2, r: C.T1, W: C.W0, V: C.W3, u: C.U0, D: C.D1 });
+  art.ico_heat = p => icoG(p, [
+    '..r...r...',
+    '...r...r..',
+    '..r...r...',
+    'oooooooooo',
+    'oPgoPgoPgo',
+    'oPgoPgoPgo',
+    'oPgoPgoPgo',
+    'oPgoPgoPgo',
+    'oooooooooo',
+    '.oo....oo.'], { o: C.O, r: C.R1, P: C.P1, g: C.P3 });
+  art.ico_food = p => icoG(p, [
+    '.......oo.',
+    '......oPo.',
+    '.....oPo..',
+    '.oooooooo.',
+    'oTtTTtTtTo',
+    'oUUUUUUUuo',
+    'oVUUUUUUuo',
+    '.oVUUUUuo.',
+    '..oVVVuo..',
+    '...oooo...'], { o: C.O, T: C.T0, t: C.T1, U: C.U0, u: C.U1, V: '#a8c8ec', P: C.grey });
+  art.ico_catfood = p => icoG(p, [
+    '.oo....oo.',
+    'oTo....oTo',
+    'oooooooooo',
+    'oggGGGGggo',
+    'otttttttto',
+    'oTPTPPPTTo',
+    'oTTPPPoPTo',
+    'oTPTPPPTTo',
+    'oTTTTTTTTo',
+    'oooooooooo'], { o: C.O, T: C.T0, t: C.T2, P: C.P0, g: C.grey, G: C.P2 });
 
   // ================= fired + reference =================
   const boxBack = p => {

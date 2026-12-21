@@ -23,6 +23,8 @@ function board() {
     const r = (C().refs || {})[bad[0]] || G.refs(X.S), rc = $(`<i class="pin"></i>${esc(r.start)}`, 'refc pinned');
     grid.appendChild(rc);
   }
+  const cash = G.num(X.S.cash) ? X.S.cash : N.cashStart, cc = $(`<span class="cv">${cash < 0 ? '\u2212' : ''}${Math.abs(Math.round(cash))}</span>`, 'cchip' + (cash < 0 ? ' neg' : ''));
+  cc.insertBefore(X.mIco('ico_coin', 30), cc.firstChild); el.appendChild(cc);
   ov.appendChild(el); ui.board = el; sfx('pin');
   const pz = document.getElementById('pz'); if (pz) ov.appendChild(pz);   // keep the pause button above the board
   if (!X.S.tours.board) setTimeout(() => X.tour('board'), 300);

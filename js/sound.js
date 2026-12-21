@@ -90,9 +90,33 @@ const SOUNDS = {
   // RETURN with no row flagged: a soft dry "tk", like a fingernail on the desk (~30 ms); quiet, no error buzz
   tk: t => { tone('triangle', 820, t, 0.03, 0.14, 600); noise(t, 0.018, 0.12, 'bandpass', 2200, 1.4); },
   // fired: three slow plinks stepping down (E4, C4, A3), then the cardboard box dropping on the desk (~1.3 s)
-  fired: t => { [64, 60, 57].forEach((n, i) => tone('triangle', NOTE(n), t + i * 0.22, 0.3, 0.26)); thunk(t + 0.8, 0.6, 1); noise(t + 0.8, 0.35, 0.18, 'lowpass', 500, 0.7, 200); }
+  fired: t => { [64, 60, 57].forEach((n, i) => tone('triangle', NOTE(n), t + i * 0.22, 0.3, 0.26)); thunk(t + 0.8, 0.6, 1); noise(t + 0.8, 0.35, 0.18, 'lowpass', 500, 0.7, 200); },
+  // pay sheet count tick: a small coin clink (~0.12 s), sine body + a quiet ring a twelfth up and a tiny metal "t".
+  // Coins in a quick run (< 0.35 s apart) climb a major pentatonic from A5 (5 steps, then hold), so 8 in a row
+  // sound like a little count-up rather than one note hammered; a pause resets it. +-8 cents of wobble per coin.
+  coin: t => {
+    const run = coinAt != null && t - coinAt < 0.35; coinAt = t; coinStep = run ? Math.min(coinStep + 1, 5) : 0;
+    const f = NOTE(81 + [0, 2, 4, 7, 9, 12][coinStep]) * Math.pow(2, (Math.random() - 0.5) * 16 / 1200);
+    tone('sine', f, t, 0.12, 0.22); tone('sine', f * 2.98, t, 0.05, 0.05); tone('triangle', f * 1.5, t + 0.018, 0.07, 0.06);
+    noise(t, 0.012, 0.08, 'highpass', 4000);
+  },
+  // end of the count: a purse/cash-box close. A short slide (falling filtered noise), a clasp "clk-clk",
+  // then a soft two-note settle E6 over C6 (~0.55 s). Pleased, not a fanfare.
+  cash: t => {
+    noise(t, 0.09, 0.25, 'bandpass', 1800, 1, 700, 0.02);
+    tone('triangle', 1900, t + 0.09, 0.025, 0.2, 1300); noise(t + 0.09, 0.015, 0.18, 'highpass', 3500);
+    tone('sine', 300, t + 0.09, 0.08, 0.35, 140);   // a little body so the clasp lands
+    tone('triangle', 1500, t + 0.13, 0.025, 0.14, 1100); noise(t + 0.13, 0.012, 0.12, 'highpass', 3500);
+    tone('sine', NOTE(84), t + 0.18, 0.35, 0.2); tone('sine', NOTE(88), t + 0.2, 0.4, 0.16); tone('sine', NOTE(84) * 2.76, t + 0.18, 0.1, 0.03);
+  },
+  // balance ends below zero: a soft low thud (an empty purse put down) and a sagging low hum, G2-ish (~0.45 s)
+  broke: t => {
+    tone('sine', 120, t, 0.22, 0.6, 48); tone('triangle', 190, t, 0.08, 0.25, 90); noise(t, 0.1, 0.25, 'lowpass', 400, 0.7, 150);
+    tone('triangle', NOTE(43), t + 0.1, 0.35, 0.22, NOTE(41));
+  }
 };
-const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5};   // min seconds between repeats of one name
+let coinAt = null, coinStep = 0;   // coin run state (pitch climbs within a quick run)
+const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8};   // min seconds between repeats of one name
 
 function play(name) {
   if (!on) return;

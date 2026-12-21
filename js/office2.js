@@ -4,14 +4,16 @@
 // so no prop ever hides another or steals its tap. Props stand in three rows on a deep desk top:
 //   sill  (feet at y 54, build 12): the boss's clues, desk lamp and plant, stand on the window sill so they stay in view
 //         above an open return (its sheet covers scene y 72 and down, its grab tab x 5..29 from y 55)
-//   back  (feet at y 148): clipboard checklist, adding machine, mug, a photo frame (decoration, no tap zone)
-//   happy days only: a biscuit tin in the free corner in front of the plant, above the pencil cup (feet at y 168)
-//   middle(feet at y 194): audit files (in-tray), envelope in front of it, done files (out-tray), pencil cup
-//   front (feet at y 248): leather blotter with the ledger lying on it and the APPROVE and RETURN stamps standing on it
+//   back  (feet at y ~140, against the wall, centred): in-tray (envelope propped in front of it) and out-tray
+//   middle(feet at y ~185): checklist clipboard lying flat on the left, the tax code book (decoration) on the right with the
+//         biscuit tin on it on happy days
+//   front (on the blotter, y 195..246): the open ledger, the APPROVE and RETURN stamps in their stand
+//   Build 17: every desk prop is drawn here at one scale; only things the game uses sit on the desk. Bought items
+//   (st.owned: 'adder', 'photo', 'pens', 'mug', 'phone') appear in reserved spots; their sprites are on AX.OFFICE2.sprites.
 // Needs js/art.js (reuses its palette, sky, walls and sprites).
 // AX.OFFICE2.draw(ctx, st) draws at 1x (caller scales by 3); AX.OFFICE2.zones(st) lists tap zones in scene px.
 // st: {tint, wall, mood: happy|normal|grim, plant, lamp, frame, time (min), day, files 0..3, out 0..3,
-//      envelope, ref, fired}
+//      envelope, ref, fired, owned: [item ids]}
 (function () {
   const AX = window.AX = window.AX || {};
   const A = AX.ART; if (!A) return;
@@ -32,6 +34,9 @@
   }
 
   // ---------- layout (scene px, top-left) ----------
+  // Build 17: one desk, one scale. Every desk prop is drawn at the same 1x pixel and sized like the real thing at
+  // about 0.65 cm a pixel (a mug ~16 px, a letter tray ~40 px, a stamp ~12 px, the open ledger ~64 px); the wall
+  // sits further back at about 1.6 cm a pixel (window ~90 cm, clock ~33 cm), so it reads smaller, as it should.
   const L = {
     window: { x: 3, y: 16, w: 54, h: 37 },       // frame; glass inside, sill below to y 59
     clock: { x: 61, y: 13, w: 20, h: 20 },
@@ -41,20 +46,25 @@
     refcard: { x: 8, y: 82, w: 44, h: 21 },      // bad reference, pinned on the panelling under the window
     lamp: { x: 5, y: 25, w: 20, h: 30 },         // sill_lamp_* on the left of the sill
     plant: { x: 37, y: 27, w: 18, h: 28 },       // sill_plant_* on the right of the sill
-    clipboard: { x: 19, y: 122, w: 18, h: 26 },
-    adder: { x: 56, y: 124, w: 22, h: 24 },
-    mug: { x: 97, y: 136, w: 14, h: 12 },
-    photo: { x: 114, y: 130, w: 14, h: 18 },     // decoration only, no tap zone
-    biscuits: { x: 106, y: 152, w: 22, h: 16 },
-    intray: { x: 4, y: 154, w: 48, h: 40 },
-    envelope: { x: 30, y: 195, w: 18, h: 13 },
-    outtray: { x: 58, y: 160, w: 48, h: 34 },
-    pens: { x: 111, y: 172, w: 16, h: 22 },
-    ledger: { x: 4, y: 214, w: 64, h: 34 },
-    blotter: { x: 1, y: 222, w: 128, h: 27 },
-    stamps: { x: 72, y: 214, w: 56, h: 34 },
-    approve: { x: 75, y: 216, w: 24, h: 28 },
-    return: { x: 101, y: 216, w: 24, h: 28 },
+    // only things the game uses sit on the desk; bought items (st.owned) go in the reserved spots at the end
+    intray: { x: 25, y: 106, w: 40, h: 34 },
+    outtray: { x: 69, y: 104, w: 40, h: 34 },
+    envelope: { x: 32, y: 140, w: 26, h: 15 },   // propped against the in-tray's front
+    clipboard: { x: 10, y: 159, w: 34, h: 26 },  // lying flat
+    book: { x: 84, y: 167, w: 36, h: 18 },       // the tax code, lying flat (decoration only, no tap zone)
+    biscuits: { x: 91, y: 148, w: 22, h: 20 },   // happy days only, standing on the tax code
+    blotter: { x: 2, y: 195, w: 126, h: 52 },
+    ledger: { x: 10, y: 204, w: 64, h: 34 },
+    stand: { x: 78, y: 232, w: 34, h: 6 },
+    stamps: { x: 76, y: 205, w: 36, h: 34 },
+    approve: { x: 79, y: 212, w: 14, h: 22 },
+    return: { x: 96, y: 212, w: 14, h: 22 },
+    // reserved spots for bought items (st.owned), empty desk until then
+    adder: { x: 50, y: 157, w: 28, h: 28 },      // calculator power-up, middle, between the clipboard and the book
+    photo: { x: 5, y: 117, w: 16, h: 21 },       // back left corner
+    pens: { x: 114, y: 112, w: 12, h: 26 },      // back right corner, under the door
+    mug: { x: 112, y: 213, w: 16, h: 17 },       // front right, by the stamps
+    phone: { x: 0, y: 118, w: 26, h: 22 },       // back left; shares the photo's spot, so it shows only without the photo
     box: { x: 37, y: 150, w: 56, h: 60 },
   };
 
@@ -125,32 +135,33 @@
   // soft contact shadow under a prop (light comes from the window, top-left, so it falls right)
   const foot = (p, r, w, dx) => { p(r.x + (dx == null ? 2 : dx), r.y + r.h - 1, SHADOW, w || r.w, 2); };
 
-  // ---------- new props ----------
-  // audit files in a wooden tray: n = 0..3 stack height; out = the "done" tray (darker wood, up arrow, green tick on top)
+  // ---------- desk props (all at the desk scale, see the layout note) ----------
+  // audit files in a wooden letter tray (40x34): n = 0..3 stack height; out = the "done" tray (darker wood, up arrow, green tick on top)
   const FOLD = [C.U1, C.kraft, C.N1, C.R1, C.kraft2, C.U1, C.N1, C.kraft];
   const JIT = [0, 1, -1, 1, 0, -1, 1, 0];
   const ROWS = [0, 2, 5, 8];
   function files(p, w, h, n, out) {
-    const ty = h - 11, k = ROWS[Math.max(0, Math.min(3, n | 0))];
-    // tray back lip, seen over the files
-    p(1, ty - 3, C.O, w - 2, 3); p(2, ty - 2, out ? C.B3 : C.B2, w - 4, 2);
+    const ty = h - 8, k = ROWS[Math.max(0, Math.min(3, n | 0))];
+    // tray sides and back lip, seen over the files
+    p(1, ty - 4, C.O, w - 2, 2); p(2, ty - 3, out ? C.B3 : C.B2, w - 4, 1);
+    p(0, ty - 4, C.O, 2, 4); p(w - 2, ty - 4, C.O, 2, 4);
     for (let i = 0; i < k; i++) {
-      const y = ty - 3 * (i + 1), j = JIT[i], c = FOLD[(i + (out ? 3 : 0)) % FOLD.length];
-      p(3 + j, y, C.O, w - 6, 3); p(4 + j, y + 1, c, w - 8, 1); p(4 + j, y + 2, shade(c, .78), w - 8, 1);
-      p(w - 10 + j, y + 1, C.P0, 4, 1); // a sheet peeking out of the folder
+      const y = ty - 2 * (i + 1), j = JIT[i], c = FOLD[(i + (out ? 3 : 0)) % FOLD.length];
+      p(2 + j, y, C.O, w - 4, 2); p(3 + j, y + 1, c, w - 6, 1);
+      p(w - 9 + j, y + 1, C.P0, 3, 1); // a sheet peeking out of the folder
     }
     if (k) { // top folder's face, with a tab and a label
-      const i = k - 1, y = ty - 3 * k - 5, j = JIT[i], c = FOLD[(i + (out ? 3 : 0)) % FOLD.length], tx = (k & 1) ? 8 : w - 20;
-      p(tx + j, y - 2, C.O, 12, 3); p(tx + 1 + j, y - 1, shade(c, 1.15), 10, 2);
-      p(3 + j, y, C.O, w - 6, 6); p(4 + j, y + 1, shade(c, 1.12), w - 8, 4); p(4 + j, y + 1, shade(c, 1.3), w - 8, 1);
-      p(14 + j, y + 2, C.O, 20, 3); p(15 + j, y + 2, C.P0, 18, 2); p(17 + j, y + 3, C.P3, 10, 1);
-      if (out) { p(w - 13 + j, y + 1, C.N0, 1, 1); p(w - 12 + j, y + 2, C.N0, 1, 1); p(w - 11 + j, y + 3, C.N0, 1, 1); p(w - 10 + j, y + 2, C.N0, 1, 1); p(w - 9 + j, y + 1, C.N0, 1, 1); }
+      const i = k - 1, y = ty - 2 * k - 5, j = JIT[i], c = FOLD[(i + (out ? 3 : 0)) % FOLD.length], tx = (k & 1) ? 6 : w - 16;
+      p(tx + j, y - 2, C.O, 10, 3); p(tx + 1 + j, y - 1, shade(c, 1.15), 8, 2);
+      p(2 + j, y, C.O, w - 4, 6); p(3 + j, y + 1, shade(c, 1.12), w - 6, 4); p(3 + j, y + 1, shade(c, 1.3), w - 6, 1);
+      p(11 + j, y + 2, C.O, 16, 3); p(12 + j, y + 2, C.P0, 14, 2); p(14 + j, y + 3, C.P3, 8, 1);
+      if (out) { p(w - 10 + j, y + 2, C.N0); p(w - 9 + j, y + 3, C.N0); p(w - 8 + j, y + 2, C.N0); p(w - 7 + j, y + 1, C.N0); }
     }
     // tray front
-    p(0, ty, C.O, w, 11); p(1, ty + 1, out ? C.B2 : C.B1, w - 2, 9); p(1, ty + 1, out ? C.B1 : C.B0, w - 2, 1); p(1, ty + 9, out ? C.B3 : C.B2, w - 2, 1);
-    const cx = w >> 1; p(cx - 6, ty + 3, C.O, 12, 6); p(cx - 5, ty + 4, C.P1, 10, 4);
-    if (out) { p(cx - 1, ty + 4, C.O, 2, 1); p(cx - 2, ty + 5, C.O, 4, 1); p(cx - 3, ty + 6, C.O, 6, 1); }
-    else { p(cx - 3, ty + 4, C.O, 6, 1); p(cx - 2, ty + 5, C.O, 4, 1); p(cx - 1, ty + 6, C.O, 2, 1); }
+    p(0, ty, C.O, w, 8); p(1, ty + 1, out ? C.B2 : C.B1, w - 2, 6); p(1, ty + 1, out ? C.B1 : C.B0, w - 2, 1); p(1, ty + 6, out ? C.B3 : C.B2, w - 2, 1);
+    const cx = w >> 1; p(cx - 5, ty + 2, C.O, 10, 5); p(cx - 4, ty + 3, C.P1, 8, 3);
+    if (out) { p(cx - 1, ty + 3, C.O, 2, 1); p(cx - 2, ty + 4, C.O, 4, 1); p(cx - 3, ty + 5, C.O, 6, 1); p(cx - 3, ty + 5, C.P1, 0, 0); }
+    else { p(cx - 3, ty + 3, C.O, 6, 1); p(cx - 2, ty + 4, C.O, 4, 1); p(cx - 1, ty + 5, C.O, 2, 1); }
   }
   // the company ledger, lying open (64x34): two ruled pages, figure columns, a double-ruled total, ribbon
   function ledger(p) {
@@ -172,20 +183,122 @@
     // a pencil laid across the left page
     p(7, h - 11, C.O, 19, 4); p(8, h - 10, C.S1, 15, 2); p(8, h - 10, C.S0, 15, 1); p(23, h - 10, C.R0, 2, 2); p(5, h - 10, C.P2, 2, 2); p(4, h - 10, C.ink, 1, 2);
   }
-  // leather desk blotter across the front of the desk: the ledger lies on its left, the stamps stand on its right
+  // leather desk blotter across the front of the desk: the ledger lies on its left, the stamp stand on its right
   function blotter(p, r) {
     const { w, h } = r;
     p(0, 0, C.O, w, h); p(1, 1, '#557a4e', w - 2, h - 2); p(1, 1, '#6a9060', w - 2, 1); p(1, h - 2, '#3f5e3a', w - 2, 1);
     p(1, 1, C.B2, 6, h - 2); p(w - 7, 1, C.B2, 6, h - 2); p(1, 1, C.B1, 6, 1); p(w - 7, 1, C.B1, 6, 1); p(6, 1, C.B3, 1, h - 2); p(w - 7, 1, C.B3, 1, h - 2);
-    p(w - 46, h - 5, C.N2, 3, 1); p(w - 20, h - 6, C.R2, 2, 1); p(w - 40, 8, '#4c6e46', 5, 1); // old ink dabs
+    p(w - 44, h - 5, C.N2, 3, 1); p(w - 15, 6, C.R2, 2, 1); p(w - 40, 5, '#4c6e46', 5, 1); p(76, h - 4, '#4c6e46', 4, 1); // old ink dabs
   }
-  // pencil cup (16x22)
+  // a rubber stamp (14x22): turned wooden knob, neck, wooden mount, rubber foot in its ink colour with the mark in white
+  function stamp(p, ink, ink2, ret) {
+    p(4, 0, C.O, 6, 5); p(5, 1, C.B1, 4, 3); p(5, 1, C.B0, 2, 1); p(8, 2, C.B2, 1, 2);             // knob
+    p(6, 5, C.O, 2, 5); p(6, 5, C.B2, 1, 5);                                                       // neck
+    p(1, 10, C.O, 12, 5); p(2, 11, C.B1, 10, 3); p(2, 11, C.B0, 10, 1); p(11, 12, C.B2, 1, 2);     // mount
+    p(0, 14, C.O, 14, 8); p(1, 15, ink, 12, 6); p(1, 15, shade(ink, 1.2), 12, 1); p(1, 20, ink2, 12, 1);
+    const w = (x, y, n) => p(x, y, '#fff', n || 1, 1);
+    if (ret) { w(4, 16, 6); w(5, 15); w(5, 17); w(10, 16); w(10, 17); w(10, 18); w(6, 19, 5); }      // U-turn arrow
+    else { w(9, 16, 2); w(3, 17); w(8, 17, 2); w(3, 18, 3); w(7, 18, 2); w(5, 19, 3); }              // tick
+  }
+  // the tax code, a fat blue book lying flat (36x18): gold scales on the cover, cream page block, a red bookmark
+  function book(p) {
+    p(0, 0, C.O, 36, 18); p(1, 1, C.U2, 34, 11); p(1, 1, C.U1, 34, 1); p(1, 1, '#24385e', 3, 11); p(4, 1, C.U1, 1, 11);
+    p(14, 3, C.brass, 9, 1); p(18, 3, C.brass, 1, 5); p(13, 4, C.brass, 3, 2); p(21, 4, C.brass, 3, 2); p(16, 8, C.brass, 5, 1); p(14, 4, C.brass2); // the scales
+    p(9, 10, C.brass, 19, 1);
+    p(1, 12, C.P1, 34, 4); p(1, 13, C.P2, 34, 1); p(1, 15, C.P3, 34, 1); p(1, 12, '#24385e', 3, 4);   // page block, spine
+    p(1, 16, C.U2, 34, 1);
+    p(27, 12, C.O, 3, 6); p(28, 12, C.R1, 1, 5);                                                   // bookmark
+  }
+  // the stamps' wooden stand with a shallow ink tray between them (36x6)
+  function stand(p, w) {
+    p(0, 0, C.O, w, 6); p(1, 1, C.B1, w - 2, 4); p(1, 1, C.B0, w - 2, 1); p(1, 4, C.B3, w - 2, 1);
+    p(15, 1, C.O, 4, 3); p(16, 2, C.U2, 2, 1); p(16, 1, C.U1, 2, 1);                                                     // ink well between the stamps
+  }
+  // paper-roll adding machine (28x28): cream body, 3 x 4 keys, red total key, side crank, a curl of tape off the roll
+  function adder(p) {
+    p(6, 8, C.O, 16, 6); p(7, 9, C.P0, 14, 4); p(7, 12, C.P2, 14, 1); p(12, 9, C.P2, 3, 1); p(6, 9, C.grey2, 1, 4); p(21, 9, C.grey2, 1, 4); // roll
+    p(9, 1, C.O, 6, 9); p(10, 2, C.P0, 4, 8); p(13, 2, C.P2, 1, 8);                                // tape going up
+    p(14, 0, C.O, 7, 1); p(15, 1, C.P1, 5, 1); p(14, 1, C.P0); p(20, 1, C.O, 2, 5); p(20, 2, C.P1, 1, 3); p(16, 3, C.O, 4, 1); p(16, 4, C.P2, 4, 1); p(16, 5, C.O, 5, 1); // the curl
+    p(10, 3, C.ink, 2, 1); p(11, 5, C.ink, 2, 1); p(10, 7, C.R1, 2, 1);                            // printed figures, one in red
+    p(1, 13, C.O, 25, 14); p(2, 14, C.W0, 23, 12); p(2, 14, C.P0, 23, 1); p(23, 15, C.W2, 2, 11); p(2, 24, C.W2, 21, 1); p(2, 25, C.W3, 23, 1);
+    p(5, 15, C.O, 15, 1);                                                                          // tape slot
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const x = 3 + k * 4, y = 17 + r * 3; p(x, y, C.O, 3, 2); p(x, y, C.P1, 3, 1); }
+    p(19, 17, C.O, 4, 8); p(20, 18, C.R1, 2, 6); p(20, 18, C.R0, 2, 1);                            // total key
+    p(25, 16, C.O, 2, 4); p(26, 17, C.grey); p(26, 10, C.O, 1, 6); p(25, 9, C.O, 2, 2); p(25, 9, C.R1);   // crank
+    p(3, 27, C.O, 4, 1); p(19, 27, C.O, 4, 1);                                                     // feet
+  }
+  // the checklist clipboard lying flat (34x26): brown board, silver clip, a sheet with 5 tick-box lines
+  function clipboard(p) {
+    p(0, 2, C.O, 34, 24); p(1, 3, C.B1, 32, 21); p(1, 3, C.B0, 32, 1); p(1, 23, C.B2, 32, 1); p(1, 24, C.B3, 32, 1); // board + its edge
+    p(2, 4, C.O, 30, 19); p(3, 5, C.P0, 28, 17); p(30, 5, C.P2, 1, 17); p(3, 21, C.P2, 28, 1);   // the sheet
+    for (let i = 0; i < 5; i++) {
+      const y = 7 + i * 3, done = i < 2;
+      p(5, y, C.ink, 2, 2); if (done) { p(5, y, C.N2, 2, 2); p(5, y, C.N0); }                     // tick box
+      p(9, y, C.grey2, [16, 12, 18, 10, 14][i], 1);                                                // the line
+    }
+    p(10, 0, C.O, 14, 6); p(11, 1, '#e8e4dc', 12, 4); p(11, 4, C.grey, 12, 1); p(15, 2, C.O, 4, 1); p(22, 1, C.grey, 1, 3); p(11, 1, C.P0, 3, 1); // silver clip
+  }
+  // a rotary desk telephone (26x22), bottle green bakelite, handset in its cradle, cream dial
+  function phone(p) {
+    const g0 = C.L0, g1 = C.L1, g2 = C.L2;
+    p(1, 1, C.O, 6, 6); p(19, 1, C.O, 6, 6); p(5, 2, C.O, 16, 4);                                 // handset
+    p(2, 2, g1, 4, 4); p(20, 2, g1, 4, 4); p(6, 3, g1, 14, 2); p(2, 2, g0, 4, 1); p(20, 2, g0, 4, 1); p(6, 3, g0, 14, 1);
+    p(5, 6, C.O, 16, 2); p(6, 6, g2, 14, 1);                                                       // cradle
+    p(4, 8, C.O, 18, 1); p(3, 9, C.O, 20, 1); p(2, 10, C.O, 22, 11); p(1, 20, C.O, 24, 2);        // body
+    p(5, 9, g1, 16, 1); p(3, 10, g1, 20, 10); p(5, 9, g0, 16, 1); p(3, 10, g0, 1, 9); p(21, 11, g2, 2, 9); p(2, 20, g2, 22, 1);
+    p(8, 11, C.O, 10, 8); p(7, 12, C.O, 12, 6); p(9, 12, C.P1, 8, 6); p(8, 13, C.P1, 10, 4);        // dial
+    [[10, 13], [12, 12], [14, 12], [16, 13], [16, 15], [10, 16]].forEach(([x, y]) => p(x, y, C.P3));
+    p(12, 14, C.O, 2, 2); p(15, 16, C.ink, 2, 1);                                                  // hub, finger stop
+    p(0, 12, C.O, 2, 1); p(0, 13, C.ink, 1, 3); p(1, 16, C.ink, 1, 1); p(0, 17, C.ink, 1, 3);       // curly cord off the left
+  }
+  // standing photo frame (16x21, decoration only): a wooden frame, the auditor's ginger cat on the lawn
+  function photo(p) {
+    p(0, 0, C.O, 16, 20); p(1, 1, C.B1, 14, 18); p(1, 1, C.B0, 14, 1); p(1, 1, C.B0, 1, 17); p(14, 2, C.B2, 1, 17); p(1, 18, C.B2, 14, 1);
+    p(2, 2, C.O, 12, 16); p(3, 3, C.U0, 10, 14); p(3, 13, '#9ac060', 10, 4);                        // the photo: sky, a lawn
+    p(4, 7, C.O, 8, 8); p(4, 5, C.O, 2, 3); p(10, 5, C.O, 2, 3);                                   // the cat: head and ears
+    p(5, 8, C.T0, 6, 6); p(5, 6, C.T0, 1, 2); p(10, 6, C.T0, 1, 2); p(5, 7, C.T0, 6, 1); p(6, 11, '#f2c89a', 4, 2);
+    p(6, 8, C.T1, 1, 1); p(9, 8, C.T1, 1, 1);                                                      // stripes
+    p(6, 10, C.O); p(9, 10, C.O); p(7, 11, C.mouth, 2, 1);                                         // eyes, nose
+    p(4, 15, C.O, 8, 2); p(5, 15, C.T0, 6, 2);                                                     // shoulders
+    p(3, 3, '#cfe6f0', 3, 1); p(3, 4, '#cfe6f0');                                                  // glint on the glass
+    p(11, 20, C.O, 4, 1);                                                                          // the stand's foot behind
+  }
+  // pencil cup (12x26): a pencil, a red pen and a blue pen in a tin cup with a blue band
   function pens(p) {
-    p(3, 1, C.O, 4, 9); p(4, 2, C.S1, 2, 8); p(4, 2, C.S0, 1, 8); p(4, 0, C.O, 2, 1); p(4, 1, C.P2, 2, 1);  // yellow pencil
-    p(9, 2, C.O, 3, 9); p(10, 3, C.R1, 1, 7); p(10, 2, C.P1, 1, 1);                 // red pen
-    p(12, 4, C.O, 3, 7); p(13, 4, C.U1, 1, 6);                                      // blue pen
-    p(1, 9, C.O, 14, 13); p(2, 10, C.grey, 12, 11); p(2, 10, '#e8e4dc', 12, 1); p(3, 11, '#e8e4dc', 1, 9); p(11, 11, C.grey2, 2, 10);
-    p(2, 14, C.U1, 12, 2); p(2, 14, C.U0, 12, 1);                                  // label band
+    p(1, 2, C.O, 4, 12); p(2, 3, C.S1, 2, 11); p(2, 3, C.S0, 1, 11); p(2, 0, C.O, 2, 2); p(2, 1, C.P2, 2, 1); p(2, 0, C.ink, 1, 1); // yellow pencil
+    p(5, 4, C.O, 3, 10); p(6, 5, C.R1, 1, 9); p(6, 4, C.P1);                                       // red pen
+    p(8, 6, C.O, 3, 8); p(9, 6, C.U1, 1, 8);                                                       // blue pen
+    p(0, 12, C.O, 12, 14); p(1, 13, C.grey, 10, 12); p(1, 13, '#e8e4dc', 10, 1); p(2, 14, '#e8e4dc', 1, 10); p(8, 14, C.grey2, 2, 11);
+    p(1, 17, C.U1, 10, 3); p(1, 17, C.U0, 10, 1);                                                  // label band
+  }
+  // the auditor's mug (16x17): tea in the top, teal glaze, a white heart, handle on the right
+  function mug(p) {
+    p(10, 5, C.O, 6, 9); p(11, 6, '#4aa8a0', 4, 7); p(11, 7, C.O, 3, 5);                           // handle
+    p(0, 1, C.O, 12, 16); p(1, 2, '#4aa8a0', 10, 14); p(1, 2, '#7ad0c8', 10, 1);
+    p(1, 3, C.B3, 10, 3); p(2, 3, '#6a4028', 8, 1); p(3, 4, '#8a5a36', 3, 1);                      // the tea, seen from above
+    p(1, 6, '#307a74', 10, 1); p(2, 7, '#7ad0c8', 1, 7); p(1, 15, '#307a74', 10, 1);
+    p(4, 9, '#fff', 2, 1); p(7, 9, '#fff', 2, 1); p(4, 10, '#fff', 5, 1); p(5, 11, '#fff', 3, 1); p(6, 12, '#fff');  // heart
+  }
+  // a tin of biscuits with the lid off (22x20), happy days only
+  function biscuits(p) {
+    p(2, 0, C.O, 9, 7); p(3, 1, '#e0a860', 7, 6); p(4, 2, '#b8803a'); p(7, 4, '#b8803a'); p(8, 2, '#b8803a');       // a ginger nut
+    p(11, 1, C.O, 9, 6); p(12, 2, '#6a3a20', 7, 5); p(13, 2, C.P1, 5, 1);                          // a bourbon
+    p(0, 5, C.O, 22, 15); p(1, 6, C.U1, 20, 13); p(1, 6, C.brass, 20, 2); p(1, 6, C.brass2, 20, 1);
+    for (let x = 3; x < 21; x += 5) p(x, 8, C.U2, 2, 11);
+    p(1, 12, C.R1, 20, 1); p(1, 16, C.R1, 20, 1); p(1, 18, C.U2, 20, 1);
+  }
+  // the audit envelope propped against the in-tray's front (26x15): leaning back 2 px, seal side out
+  function envLean(p) {
+    const w = 24, off = y => 2 - (y >> 2), sh = 'rgba(59,36,24,0.35)';
+    for (let y = 1; y < 10; y++) p(off(y) - 1, y, sh);
+    p(1, 14, sh, w, 1);
+    for (let y = 0; y < 14; y++) {
+      const x = off(y);
+      if (y === 0 || y === 13) { p(x, y, C.O, w, 1); continue; }
+      p(x, y, C.O); p(x + w - 1, y, C.O); p(x + 1, y, y === 1 ? C.P0 : y === 12 ? C.P2 : C.P1, w - 2, 1);
+    }
+    [[1, 1], [2, 3], [3, 5], [4, 7], [5, 9], [6, 10]].forEach(([y, u]) => { p(off(y) + u, y, C.P3, 2, 1); p(off(y) + w - 2 - u, y, C.P3, 2, 1); });
+    p(off(6) + 9, 5, C.O, 6, 5); p(off(6) + 10, 6, C.R1, 4, 3); p(off(6) + 10, 6, C.R0, 2, 1);       // wax seal
   }
   // light switch plate (6x9)
   function lightSwitch(p, on) { p(0, 0, C.O, 6, 9); p(1, 1, C.P0, 4, 7); p(2, on ? 2 : 4, C.O, 2, 3); p(2, on ? 2 : 4, C.grey, 2, 1); }
@@ -218,9 +331,13 @@
       wall: st.wall | 0, mood: st.mood || 'normal', plant: st.plant || 'perky', lamp: st.lamp || 'steady', frame: st.frame | 0,
       time: st.time == null ? 600 : st.time, day: st.day == null ? 1 : st.day,
       files: st.files == null ? 2 : st.files, out: st.out == null ? 1 : st.out,
-      envelope: !!st.envelope, ref: !!st.ref, fired: !!st.fired || st.tint === 'fired', wob: st.wob || {},
+      envelope: !!st.envelope, ref: !!st.ref, fired: !!st.fired || st.tint === 'fired', wob: st.wob || {}, owned: Array.isArray(st.owned) ? st.owned : [],
     };
   }
+
+  // shop items the desk can show (st.owned: ids), each in its reserved spot in L: [shadow width, shadow dx, sprite]
+  const OWN = { adder: [24, 3, adder], photo: [13, 3, photo], pens: [11, 2, pens], mug: [12, 2, mug], phone: [24, 2, phone] };
+  const ownedIn = st => { const o = st.owned.filter(id => OWN[id]); return o.filter(id => id !== 'phone' || !o.includes('photo')); };
 
   function draw(ctx, st0) {
     const st = norm(st0), t = st.fired ? 'fired' : st.tint, p = pen(ctx, 0, 0), D = (n, r, o) => A.draw(ctx, n, r.x, r.y, o || {});
@@ -244,21 +361,24 @@
     if (st.fired) {
       foot(p, L.box, 50, 4); D('box_packed', L.box);
     } else {
-      // back row
-      foot(p, L.clipboard, 16); D('clipboard', L.clipboard);
-      foot(p, { x: L.adder.x + 1, y: L.adder.y, w: 20, h: L.adder.h }); D('adder', L.adder);
-      foot(p, L.mug, 12); D('mug', L.mug);
-      foot(p, L.photo, 12); D('photo_frame', L.photo);
-      // middle row
+      const at = (fn, r, ...a) => fn(pen(ctx, r.x, r.y), ...a);
+      // the blotter lies flat under the front row, so it goes down first
+      foot(p, L.blotter, L.blotter.w - 2, 3); blotter(pen(ctx, L.blotter.x, L.blotter.y), L.blotter);
+      // back row: the letter trays; the envelope leans on the in-tray
       foot(p, L.intray); files(pen(ctx, L.intray.x, L.intray.y), L.intray.w, L.intray.h, st.files, 0);
-      if (st.envelope) D('envelope_lean', L.envelope);
       foot(p, L.outtray); files(pen(ctx, L.outtray.x, L.outtray.y), L.outtray.w, L.outtray.h, st.out, 1);
-      foot(p, L.pens, 14); pens(pen(ctx, L.pens.x, L.pens.y));
-      if (st.mood === 'happy') { foot(p, L.biscuits, 20); D('biscuits', L.biscuits); }
+      if (st.envelope) at(envLean, L.envelope);
+      // middle row
+      foot(p, L.clipboard, 32, 2); at(clipboard, L.clipboard);
+      foot(p, L.book, 34, 3); at(book, L.book);
+      if (st.mood === 'happy') { p(L.biscuits.x + 3, L.biscuits.y + L.biscuits.h - 1, SHADOW, 20, 1); at(biscuits, L.biscuits); }
       // front row
-      foot(p, L.blotter, 124, 3); blotter(pen(ctx, L.blotter.x, L.blotter.y), L.blotter);
-      ledger(pen(ctx, L.ledger.x, L.ledger.y));
-      D('stamp_approve', L.approve); D('stamp_return', L.return);
+      p(L.ledger.x + 2, L.ledger.y + L.ledger.h, SHADOW, L.ledger.w, 1); ledger(pen(ctx, L.ledger.x, L.ledger.y));
+      p(L.stand.x + 2, L.stand.y + L.stand.h, SHADOW, L.stand.w, 1); at(stand, L.stand, L.stand.w);
+      p(L.approve.x + 14, L.approve.y + 12, SHADOW, 1, 9); at(stamp, L.approve, C.N1, C.N2, 0);
+      p(L.return.x + 14, L.return.y + 12, SHADOW, 1, 9); at(stamp, L.return, C.R1, C.R2, 1);
+      // bought items in their reserved spots
+      ownedIn(st).forEach(id => { const r = L[id], o = OWN[id]; foot(p, r, o[0], o[1]); at(o[2], r); });
     }
     // 3 time of day: one veil over the room, a fresh sky in the panes, then the lamp and its light on top
     const veil = A.veil(t);
@@ -285,17 +405,17 @@
     if (st.ref) add('refcard', L.refcard);
     if (st.fired) { add('box', L.box); return z; }
     add('lamp', { x: L.lamp.x - 1, y: L.lamp.y - 1, w: L.lamp.w + 2, h: SILL + 1 - L.lamp.y }); add('plant', { x: L.plant.x - 1, y: L.plant.y - 1, w: L.plant.w + 2, h: SILL + 1 - L.plant.y });
-    add('clipboard', L.clipboard); add('adder', L.adder);
-    if (st.mood === 'happy') add('biscuits', L.biscuits);
-    add('mug', { x: L.mug.x - 1, y: L.mug.y - 4, w: 16, h: 16 });
+    add('clipboard', L.clipboard);
+    ownedIn(st).forEach(id => { if (id === 'adder') add('adder', L.adder); if (id === 'mug') add('mug', { x: L.mug.x, y: L.mug.y - 1, w: W - L.mug.x, h: L.mug.h + 3 }); });
     add('intray', L.intray);
-    if (st.envelope) add('envelope', { x: L.envelope.x - 2, y: L.envelope.y, w: 22, h: 16 });
+    if (st.envelope) add('envelope', { x: L.envelope.x - 1, y: L.envelope.y, w: L.envelope.w + 2, h: 17 });
     add('outtray', L.outtray);
+    if (st.mood === 'happy') add('biscuits', { x: L.biscuits.x, y: L.biscuits.y - 1, w: L.biscuits.w + 1, h: L.biscuits.h + 1 });
     add('ledger', L.ledger);
-    add('approve', L.approve); add('return', L.return);
+    add('approve', { x: L.stamps.x, y: L.stamps.y, w: L.stamps.w >> 1, h: L.stamps.h }); add('return', { x: L.stamps.x + (L.stamps.w >> 1), y: L.stamps.y, w: L.stamps.w >> 1, h: L.stamps.h });
     return z;
   }
   function zoneAt(st, x, y) { const z = zones(st); for (let i = z.length - 1; i >= 0; i--) { const r = z[i]; if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r; } return null; }
 
-  AX.OFFICE2 = { W, H, SC, DESK, L, draw, zones, zoneAt, sprites: { files, ledger, blotter, pens } };
+  AX.OFFICE2 = { W, H, SC, DESK, L, OWNED: Object.keys(OWN), draw, zones, zoneAt, sprites: { book, files, ledger, blotter, pens, stamp, stand, adder, clipboard, phone, photo, mug, biscuits, envLean } };
 })();

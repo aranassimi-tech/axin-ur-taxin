@@ -21,6 +21,10 @@ canvas.ic{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 button{font-family:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 .ibtn{position:absolute;width:44px;height:44px;border-radius:8px;background:rgba(43,29,16,.55);color:var(--paper);font-size:20px;display:flex;align-items:center;justify-content:center}
 #pz{left:8px;top:8px}
+/* returns handled today (desk.js tally): sits right of the pause button, display only */
+#ov>.tly{position:absolute;left:58px;top:8px;height:44px;min-width:44px;padding:0 10px 0 7px;border-radius:8px;background:var(--paper);border:3px solid var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.3);color:var(--ink);display:flex;align-items:center;gap:6px;font-size:28px;line-height:1;pointer-events:none}
+.tly.pop{animation:tpop .3s steps(4)}
+@keyframes tpop{0%{scale:1}35%{scale:1.18}70%{scale:.96}100%{scale:1}}
 .dim{position:absolute;inset:0;background:rgba(20,12,4,.55);display:flex;align-items:center;justify-content:center}
 .sheet{background:var(--paper);border:3px solid var(--ink);border-radius:6px;box-shadow:0 6px 0 rgba(0,0,0,.35);padding:14px;max-width:340px;width:88%}
 h1,h2,h3{margin:0 0 8px;font-weight:700}
@@ -165,13 +169,31 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 .cap{position:absolute;left:20px;right:20px;background:var(--paper);border:3px solid var(--ink);border-radius:8px;padding:10px 14px;font-size:18px;text-align:center}
 .boxb{background:transparent;border:0}
 @media (prefers-reduced-motion:reduce){
-.thud,.stamp.hit,.sticky.slap,.sticky.pop,.z.circ,.ledger.drop,.lrow.rin,.sign.pop .ic,.sign.pop span,.refc.drop,.mark.on,.hired,.z.fl.circ,.z.unc:not(.fl),.hired::after{animation:none}
+.thud,.tly.pop,.stamp.hit,.sticky.slap,.sticky.pop,.z.circ,.ledger.drop,.lrow.rin,.sign.pop .ic,.sign.pop span,.refc.drop,.mark.on,.hired,.z.fl.circ,.z.unc:not(.fl),.hired::after{animation:none}
 .z.fl.circ{-webkit-mask:none;mask:none}
 .shead{display:none}
 .card.tray,.card.tray.gone{transform:none}.card.tray,.card.tray.in,.card.tray.gone{transition:opacity .12s}
 }
 .toast{position:absolute;left:50%;transform:translateX(-50%);top:70px;z-index:40}
 .title h1,.mark,.hired{font-family:'AxTitle',monospace;font-weight:700}
+/* evening sheet: pay and bills (js/ui/day.js evening), and the board's coin chip (js/ui/board.js) */
+.eve{width:300px}
+.eve .mr{display:flex;flex-direction:column}
+.mrow{display:flex;align-items:center;gap:10px;height:42px;flex:none;font-size:22px}
+.mrow .mi,.mbal .mi{width:40px;display:flex;justify-content:center}
+.mrow .mn{flex:1;color:#6a5a4a;font-size:18px}
+.mrow .ma{min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
+.mrow.neg .ma{color:var(--red)}
+.mrow.rin{animation:rin .16s ease-out backwards}
+.mrow.tg{cursor:pointer}
+.mrow.skip .mi{opacity:.35;position:relative}.mrow.skip .mi::after{content:'';position:absolute;left:2px;right:2px;top:50%;height:3px;background:var(--red);transform:rotate(-35deg)}
+.mrow.skip .ma{color:#9a8a7a}
+.mbal .rd{display:flex;gap:5px}.mbal .rd i{width:12px;height:12px;border-radius:50%;border:2px solid var(--red)}.mbal .rd i.on{background:var(--red)}
+.mbal{display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:10px;border-top:3px double var(--ink);font-size:34px;font-weight:700}
+.mbal .mv{flex:1;text-align:right;font-variant-numeric:tabular-nums}
+.mbal.neg .mv,.cchip.neg .cv{color:var(--red)}
+.cchip{position:absolute;right:8px;top:8px;height:44px;min-width:44px;padding:0 12px 0 7px;border-radius:8px;background:var(--paper);border:3px solid var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.3);color:var(--ink);display:flex;align-items:center;gap:6px;font-size:28px;line-height:1}
+@media (prefers-reduced-motion:reduce){.mrow.rin{animation:none}}
 </style>
 </head>
 <body>

@@ -15,6 +15,9 @@ L.load = function () {
     S.ref = Object.assign({on:false, debt:0, clean:0, shown:true, cleared:false}, o.ref || {});
     S.badRef = o.badRef || {}; S.tours = o.tours || {};
     if (!isFinite(S.sec)) S.sec = N.start;
+    if (!L.num(S.cash)) S.cash = N.cashStart;
+    if (!S.purse || typeof S.purse != 'object' || !Array.isArray(S.purse.rows)) S.purse = null;
+    if (!L.num(S.redDays)) S.redDays = 0;
     if (S.phase != 'board' && (!JOBS[S.job] || !S.day)) return L.fresh(S);
     S.checks = L.checksFor(S.day); S.tricks = L.tricksFor(S.day); S.news = S.news || [];
     S.clue = S.clue || L.clues(S.sec);
