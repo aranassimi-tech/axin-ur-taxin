@@ -11,8 +11,11 @@ const FBZ = [{id:'door', x:85, y:16, w:45, h:88}, {id:'clock', x:61, y:13, w:20,
 function stOf(now) {
   if (!X.S || X.S.phase == 'board') return {tint:'morning', mood:'normal', files:2, out:0, day:1, time:560};
   return {tint:tint(), wall:Math.max(0, (X.S.runs || 1) - 1), mood:X.S.mood, plant:X.S.clue.plant, lamp:X.S.clue.lamp, frame:Math.floor((now || performance.now()) / 220) % 2,
-    time:X.S.clock, day:X.S.day, files:LV(X.S.queue.length + (X.S.cur && !ui.card ? 1 : 0)), out:LV(X.S.done.length), envelope:X.S.phase == 'work' && !!G.envelope(X.S), ref:!!(X.S.ref.on || X.S.ref.cleared), fired:X.S.phase == 'fired'};
+    time:X.S.clock, day:X.S.day, files:LV(X.S.queue.length + (X.S.cur && !ui.card ? 1 : 0)), out:LV(X.S.done.length), envelope:X.S.phase == 'work' && !!G.envelope(X.S), ref:!!(X.S.ref.on || X.S.ref.cleared), fired:X.S.phase == 'fired', wob:{plant:wobK('plant', now || performance.now()), lamp:wobK('lamp', now || performance.now())}};
 }
+// sill taps: the plant or lamp leans and springs back (a row skew the scene draws, 50 ms a step)
+const WOB = [.1, -.08, .06, -.04, .02], wobAt = {plant:-1e9, lamp:-1e9};
+const wobK = (id, now) => { const i = Math.floor((now - wobAt[id]) / 50); return i >= 0 && i < WOB.length ? WOB[i] : 0; };
 const zones = () => O ? O.zones(stOf()) : FBZ.filter(z => X.S && (X.S.phase == 'fired') == (z.id == 'box') && (z.id != 'envelope' || (X.S.phase == 'work' && G.envelope(X.S))));
 function hitAt(x, y) { if (O) return O.zoneAt(stOf(), x, y); return zones().find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null; }
 function tint() {
@@ -48,6 +51,7 @@ cv.addEventListener('click', e => {
   if (o.id == 'biscuits') return bubble(pick(C().biscuits), 120, o.y * SC - 70);
   if (o.id == 'clipboard' || o.id == 'rulebook') return X.allChecks();
   if (o.id == 'adder') { sfx('tk'); return; }
+  if (o.id == 'plant' || o.id == 'lamp') { if (!RM()) wobAt[o.id] = performance.now(); sfx(o.id == 'plant' ? 'flip' : 'tk'); return; }
   if (X.S.phase != 'work' || ui.card) return;
   if (o.id == 'envelope') { const l = G.ownUp(X.S); G.save(X.S); if (l) X.letter(l, X.S.fired ? X.fired : null); else if (X.S.fired) X.fired(); return; }
   if (['intray', 'ledger', 'approve', 'return'].includes(o.id)) { if (G.open(X.S)) X.openCard(); return; }

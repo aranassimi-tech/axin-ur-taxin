@@ -218,7 +218,7 @@
       wall: st.wall | 0, mood: st.mood || 'normal', plant: st.plant || 'perky', lamp: st.lamp || 'steady', frame: st.frame | 0,
       time: st.time == null ? 600 : st.time, day: st.day == null ? 1 : st.day,
       files: st.files == null ? 2 : st.files, out: st.out == null ? 1 : st.out,
-      envelope: !!st.envelope, ref: !!st.ref, fired: !!st.fired || st.tint === 'fired',
+      envelope: !!st.envelope, ref: !!st.ref, fired: !!st.fired || st.tint === 'fired', wob: st.wob || {},
     };
   }
 
@@ -268,9 +268,11 @@
       ctx.save(); panes(ctx); ctx.clip(); sky(p, t); ctx.restore();
     }
     if (!st.fired) {
-      D('sill_plant_' + st.plant, L.plant, { tint: veil ? t : undefined });
+      // st.wob.plant / .lamp (ui, on a tap): lean the sprite by a row skew anchored at its feet on the sill
+      const lean = (k, f) => { if (!k) return f(); ctx.save(); ctx.transform(1, 0, -k, 1, k * (SILL + 2), 0); f(); ctx.restore(); };
+      lean(st.wob.plant, () => D('sill_plant_' + st.plant, L.plant, { tint: veil ? t : undefined }));
       if (veil && (t === 'night' || t === 'dusk') && lit) pool(p, (t === 'night' ? 1 : .55) * lit);
-      D(lampName, L.lamp, { frame: st.frame, tint: veil ? t : undefined });
+      lean(st.wob.lamp, () => D(lampName, L.lamp, { frame: st.frame, tint: veil ? t : undefined }));
     }
     ctx.restore();
   }

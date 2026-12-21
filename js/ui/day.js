@@ -5,7 +5,6 @@ const {O, W, H, SC, app, cv, cx, ov, $, esc, pick, U, sfx, btn, RM, bump, bumpDy
 const {has, draw, ico, icoFit, chkIco, logoEl, sigEl, profIco} = X;
 
 // ---------- morning ----------
-const GREET_DAY = 2;   // the boss's morning bubble starts on this day (day 1 has the desk tour)
 function morning() {
   const steps = [];
   X.S.letters.forEach(l => steps.push(() => letter(l, next)));
@@ -13,7 +12,7 @@ function morning() {
   else {
     if (X.S.ref.on && !X.S.ref.shown) steps.push(() => refRead(next));
     if (X.S.news && X.S.news.length) steps.push(() => checkBook(X.S.news, next));
-    steps.push(() => { X.S.letters = []; G.startWork(X.S); G.save(X.S); if (X.S.day >= GREET_DAY) greet(); workTours(); });
+    steps.push(() => { X.S.letters = []; G.startWork(X.S); G.save(X.S); workTours(); greetFree(); });
   }
   let i = 0; function next() { closeModal(); const f = steps[i++]; f && f(); }
   next();
@@ -21,6 +20,13 @@ function morning() {
 function greet() {
   const r = X.sceneRect('door'); if (!r) return;
   bubble(pick(C().greet[X.S.mood]), 110, Math.min(560, r.y + r.h * .55), 2600);
+}
+// the morning greeting waits until no tour or modal is up (day 1: after the desk tour); a tour that starts while it shows takes it down
+function greetFree() {
+  const d = X.S.day, ok = () => X.S && X.S.phase == 'work' && X.S.day == d;
+  const go = () => { if (!ok()) return; if (ui.tour || ui.modal || ui.paused) return setTimeout(go, 200); greet(); const b = ui.bubble; watch(b); };
+  const watch = b => { if (!b || ui.bubble != b) return; if (ui.tour) return noBubble(); setTimeout(() => watch(b), 100); };
+  ui.tour ? setTimeout(go, 400) : go();
 }
 function workTours() {
   if (X.S.phase != 'work') return;
