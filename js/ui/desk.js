@@ -11,7 +11,7 @@ const FBZ = [{id:'door', x:85, y:16, w:45, h:88}, {id:'clock', x:61, y:13, w:20,
 function stOf(now) {
   if (!X.S || X.S.phase == 'board') return {tint:'morning', mood:'normal', files:2, out:0, day:1, time:560};
   return {tint:tint(), wall:Math.max(0, (X.S.runs || 1) - 1), mood:X.S.mood, plant:X.S.clue.plant, lamp:X.S.clue.lamp, frame:Math.floor((now || performance.now()) / 220) % 2,
-    time:X.S.clock, day:X.S.day, files:LV(X.S.queue.length + (X.S.cur && !ui.card ? 1 : 0)), out:LV(X.S.done.length), envelope:X.S.phase == 'work' && !!G.envelope(X.S), ref:!!(X.S.ref.on || X.S.ref.cleared), fired:X.S.phase == 'fired', wob:{plant:wobK('plant', now || performance.now()), lamp:wobK('lamp', now || performance.now())}};
+    time:X.S.clock, day:X.S.day, files:LV(X.S.queue.length + (X.S.cur && !ui.card ? 1 : 0)), out:LV(X.S.done.length), envelope:X.S.phase == 'work' && !!G.envelope(X.S), ref:!!(X.S.ref.on || X.S.ref.cleared), fired:X.S.phase == 'fired', cold:!!X.S.cold && X.S.phase != 'fired', wob:{plant:wobK('plant', now || performance.now()), lamp:wobK('lamp', now || performance.now())}};
 }
 // sill taps: the plant or lamp leans and springs back (a row skew the scene draws, 50 ms a step)
 const WOB = [.1, -.08, .06, -.04, .02], wobAt = {plant:-1e9, lamp:-1e9};

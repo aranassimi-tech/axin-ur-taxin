@@ -13,7 +13,7 @@
 // Needs js/art.js (reuses its palette, sky, walls and sprites).
 // AX.OFFICE2.draw(ctx, st) draws at 1x (caller scales by 3); AX.OFFICE2.zones(st) lists tap zones in scene px.
 // st: {tint, wall, mood: happy|normal|grim, plant, lamp, frame, time (min), day, files 0..3, out 0..3,
-//      envelope, ref, fired, owned: [item ids]}
+//      envelope, ref, fired, owned: [item ids], cold (frost on the window panes)}
 (function () {
   const AX = window.AX = window.AX || {};
   const A = AX.ART; if (!A) return;
@@ -109,6 +109,33 @@
   }
   const MX = G.x + (G.w >> 1) - 1, MY = G.y + (G.h >> 1) - 1; // mullion cross
   function panes(ctx) { ctx.beginPath(); ctx.rect(G.x, G.y, MX - G.x, MY - G.y); ctx.rect(MX + 2, G.y, G.x + G.w - MX - 2, MY - G.y); ctx.rect(G.x, MY + 2, MX - G.x, G.y + G.h - MY - 2); ctx.rect(MX + 2, MY + 2, G.x + G.w - MX - 2, G.y + G.h - MY - 2); }
+  // frost on the glass (st.cold, the morning after skipping heat): crystals creep in from each pane's corners and
+  // settle along its bottom edge, with a few fern spikes; the middle of every pane stays clear so the sky still reads
+  const FROST = { night: ['#8a9ccc', '#5f6f9e', '#c8d4f4'], dusk: ['#c4c0e4', '#9890c0', '#f0ecff'], fired: ['#c4c8d0', '#9ea4ae', '#eef0f4'] };
+  const hash = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  function frost(p, t) {
+    const [c0, c1, c2] = FROST[t] || ['#e6f2fa', '#b4d2ea', '#ffffff']; // body, edge, sparkle
+    const rects = [[G.x, G.y, MX - G.x, MY - G.y], [MX + 2, G.y, G.x + G.w - MX - 2, MY - G.y],
+      [G.x, MY + 2, MX - G.x, G.y + G.h - MY - 2], [MX + 2, MY + 2, G.x + G.w - MX - 2, G.y + G.h - MY - 2]];
+    rects.forEach(([x0, y0, w, h], k) => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const dx = Math.min(x, w - 1 - x), dy = Math.min(y, h - 1 - y), r = hash(x0 + x, y0 + y);
+        const corner = dx + dy * 1.2 + r * 3, bottom = h - 1 - y + r * 2.2;
+        const v = Math.min(corner - 3.5, bottom - 1);
+        if (v < 1) p(x0 + x, y0 + y, c0);
+        else if (v < 2.6 && ((x + y) & 1) === 0) p(x0 + x, y0 + y, c1);
+        else if (v < 4 && r > .93) p(x0 + x, y0 + y, c1);
+      }
+      // fern spikes reaching in from two corners of each pane
+      const sp = [[0, 0, 1, 1], [w - 1, 0, -1, 1], [0, h - 1, 1, -1], [w - 1, h - 1, -1, -1]];
+      [sp[k & 3], sp[(k + 2) & 3]].forEach(([sx, sy, ux, uy], i) => {
+        const n = 5 + ((k + i) % 2);
+        for (let j = 2; j < n; j++) { const x = x0 + sx + ux * j, y = y0 + sy + uy * Math.round(j * .8); p(x, y, c0); if (j & 1) { p(x - ux, y + uy, c1); p(x + ux, y - uy, c1); } }
+        p(x0 + sx + ux * (n - 1), y0 + sy + uy * Math.round((n - 1) * .8), c2);
+      });
+      p(x0 + (w >> 1) + (k & 1 ? 3 : -4), y0 + h - 2, c2); // a glint in the frost line
+    });
+  }
   function windowFrame(p, t) {
     const { x, y, w, h } = L.window;
     p(x, y, C.O, w, h); p(x + 1, y + 1, C.P1, w - 2, h - 2); p(x + 2, y + 2, C.P0, w - 4, 1); p(x + 2, y + h - 3, C.P2, w - 4, 1);
@@ -331,7 +358,7 @@
       wall: st.wall | 0, mood: st.mood || 'normal', plant: st.plant || 'perky', lamp: st.lamp || 'steady', frame: st.frame | 0,
       time: st.time == null ? 600 : st.time, day: st.day == null ? 1 : st.day,
       files: st.files == null ? 2 : st.files, out: st.out == null ? 1 : st.out,
-      envelope: !!st.envelope, ref: !!st.ref, fired: !!st.fired || st.tint === 'fired', wob: st.wob || {}, owned: Array.isArray(st.owned) ? st.owned : [],
+      envelope: !!st.envelope, ref: !!st.ref, fired: !!st.fired || st.tint === 'fired', wob: st.wob || {}, cold: !!st.cold, owned: Array.isArray(st.owned) ? st.owned : [],
     };
   }
 
@@ -387,6 +414,7 @@
       if (t === 'night') { ctx.fillStyle = 'rgba(16,20,50,0.22)'; ctx.fillRect(0, 0, W, H); } // after hours the room sinks deeper, so the lamp carries it
       ctx.save(); panes(ctx); ctx.clip(); sky(p, t); ctx.restore();
     }
+    if (st.cold) { ctx.save(); panes(ctx); ctx.clip(); frost(p, t); ctx.restore(); }
     if (!st.fired) {
       // st.wob.plant / .lamp (ui, on a tap): lean the sprite by a row skew anchored at its feet on the sill
       const lean = (k, f) => { if (!k) return f(); ctx.save(); ctx.transform(1, 0, -k, 1, k * (SILL + 2), 0); f(); ctx.restore(); };

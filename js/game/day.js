@@ -38,7 +38,12 @@ L.nextDay = function (S) {
   S.mood = MOODS[L.roll(MOOD_W(S.day))];
   S.checks = L.checksFor(S.day); S.tricks = L.tricksFor(S.day);
   S.news = S.day < 2 ? [] : CHECKS.filter(c => UNLOCK[c] == S.day).map(id => ({k:'check', id})).concat(TRICKS.filter(t => t[2] == S.day).map(t => ({k:'trick', id:t[0]})));
-  landing = true; try { for (const a of S.audits) if (!a.landed && a.due <= S.day) L.land(S, a, false); } finally { landing = false; }
+  landing = true; try { for (const a of S.audits) if (!a.landed && a.due <= S.day) L.land(S, a, false);
+    // knock-ons from last night's skipped bills, after the morning letters (hidden, like every security change)
+    if (!S.fired && S.hungry) L.add(S, N.hungrySec);
+    if (!S.fired && S.catSad) L.add(S, N.catSadSec);
+    S.clue = L.clues(S.sec);
+  } finally { landing = false; }
   if (S.fired) { L.payDay(S, true); L.evening(S); }
   S.queue = L.mkQueue(S);
   if (!S.fired) S.phase = 'morning';
@@ -134,7 +139,12 @@ L.endDay = function (S) {
 // except a skipped bill: {k, n, amt:0, skip:true, cost} (L.skipBill toggles heat, food and cat food on the evening sheet).
 L.num = v => typeof v == 'number' && isFinite(v);
 L.rentDay = S => S.day > 0 && S.day % N.rentEvery == 0;
-L.billsFor = S => [L.rentDay(S) && {k:'rent', n:1, amt:-N.billRent}, {k:'heat', n:1, amt:-N.billHeat}, {k:'food', n:1, amt:-N.billFood}, {k:'cat', n:1, amt:-N.billCat}].filter(r => r && r.amt);
+const BILL = {heat:'billHeat', food:'billFood', cat:'billCat'};
+// a bill skipped yesterday (same run) comes back N.skipBack times and can't be skipped again
+L.billsFor = S => {
+  const q = S.purse && S.purse.run == S.runs && S.purse.day == S.day - 1 ? S.purse : null, back = k => !!(q && q.rows.some(r => r.k == k && r.skip));
+  return [L.rentDay(S) && {k:'rent', n:1, amt:-N.billRent}].concat(L.SKIP.map(k => back(k) ? {k, n:N.skipBack, amt:-N.skipBack * N[BILL[k]], locked:true} : {k, n:1, amt:-N[BILL[k]]})).filter(r => r && r.amt);
+};
 L.payFor = function (S, lg, fired) {
   const rows = [], rs = (lg && lg.rows) || [];
   if (!fired) {
@@ -157,7 +167,7 @@ L.payDay = function (S, fired) {
 L.SKIP = ['heat', 'food', 'cat'];
 L.skipBill = function (S, k) {
   const p = S.purse; if (!p || p.counted || p.fired || !L.SKIP.includes(k)) return null;
-  const r = p.rows.find(x => x.k == k); if (!r) return null;
+  const r = p.rows.find(x => x.k == k); if (!r || r.locked) return null;
   if (r.skip) { r.amt = r.cost; delete r.skip; delete r.cost; } else { r.cost = r.amt; r.amt = 0; r.skip = true; }
   p.after = p.before + p.rows.reduce((t, x) => t + x.amt, 0); S.cash = p.after;
   return r;

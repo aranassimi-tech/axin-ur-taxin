@@ -12,7 +12,7 @@ function morning() {
   else {
     if (X.S.ref.on && !X.S.ref.shown) steps.push(() => refRead(next));
     if (X.S.news && X.S.news.length) steps.push(() => checkBook(X.S.news, next));
-    steps.push(() => { X.S.letters = []; G.startWork(X.S); G.save(X.S); workTours(); greetFree(); });
+    steps.push(() => { X.S.letters = []; G.startWork(X.S); G.save(X.S); if (X.S.hungry) sfx('rumble'); workTours(); greetFree(); });
   }
   let i = 0; function next() { closeModal(); const f = steps[i++]; f && f(); }
   next();
@@ -117,6 +117,7 @@ const MPIX = {
 const MPC = {ico_wage:['#c9a36a', '#fff'], ico_star:['#f2c232', '#fff6c0'], ico_rent:['#c0392b', '#fff'], ico_heat:['#e8e2d4', '#fff'], ico_food:['#c0392b', '#e8e2d4'], ico_catfood:['#3a6aa8', '#fff'], ico_coin:['#e0b030', '#fff3b0']};
 function mIco(n, px) {
   if (has(n)) return icoFit(n, px, px);
+  if (n == 'ico_lock') return ico('lock', px / 10, {w:10, h:10});   // icons.js padlock glyph until Mira's ico_lock
   const c = document.createElement('canvas'); c.width = c.height = 10; c.className = 'ic'; c.style.width = c.style.height = px + 'px';
   const g = c.getContext('2d'), m = MPIX[n] || [], f = MPC[n] || ['#999', '#fff'];
   m.forEach((r, y) => [...r].forEach((ch, x) => { const col = ch == '#' ? '#2b1d10' : ch == 'o' ? f[0] : ch == 'w' ? f[1] : null; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }));
@@ -145,10 +146,11 @@ function evening(done) {
     requestAnimationFrame(f);
   };
   p.rows.forEach(r => {
-    const d = $(`<span class="mi"></span><span class="mn">${MCNT[r.k] ? '\u00d7' + r.n : ''}</span><span class="ma">${amtTxt(r)}</span>`, 'mrow ' + (r.amt < 0 || r.skip ? 'neg' : 'pos') + (r.skip ? ' skip' : ''));
+    const d = $(`<span class="mi"></span><span class="mn">${MCNT[r.k] || r.locked ? '\u00d7' + r.n : ''}</span><span class="ma">${amtTxt(r)}</span>`, 'mrow ' + (r.amt < 0 || r.skip ? 'neg' : 'pos') + (r.skip ? ' skip' : ''));
     d.dataset.k = r.k; d.firstChild.appendChild(mIco(MICO[r.k], 30)); mr.appendChild(d);
+    if (r.locked) { d.classList.add('lk'); d.querySelector('.mn').appendChild(mIco('ico_lock', 22)); }   // put off yesterday: back doubled, can't skip
     // heat, food and cat food: tap to skip (or pay again); rent can't be skipped
-    if (G.SKIP.includes(r.k) && !p.fired) { d.classList.add('tg'); d.onclick = () => { if (ui.tour || !live() || !G.skipBill(X.S, r.k)) return; d.classList.toggle('skip', !!r.skip); d.querySelector('.ma').textContent = amtTxt(r); sfx('tk'); G.save(X.S); count(shown, p.after); }; }
+    if (G.SKIP.includes(r.k) && !p.fired && !r.locked) { d.classList.add('tg'); d.onclick = () => { if (ui.tour || !live() || !G.skipBill(X.S, r.k)) return; d.classList.toggle('skip', !!r.skip); d.querySelector('.ma').textContent = amtTxt(r); sfx('tk'); G.save(X.S); count(shown, p.after); }; }
   });
   el.appendChild(b);
   const go = btn('go', '&#8962;'); el.appendChild(go);

@@ -113,10 +113,17 @@ const SOUNDS = {
   broke: t => {
     tone('sine', 120, t, 0.22, 0.6, 48); tone('triangle', 190, t, 0.08, 0.25, 90); noise(t, 0.1, 0.25, 'lowpass', 400, 0.7, 150);
     tone('triangle', NOTE(43), t + 0.1, 0.35, 0.22, NOTE(41));
+  },
+  // hungry morning (skipped food): a comic tummy rumble (~0.6 s). A soft lowpassed noise growl under three
+  // little triangle "blorps" gliding up, down, up (140-260 Hz, audible on phone speakers), ending in a sagging sine "mrrr".
+  rumble: t => {
+    noise(t, 0.6, 0.18, 'lowpass', 320, 1.5, 140, 0.12);
+    tone('triangle', 140, t + 0.02, 0.12, 0.3, 220); tone('triangle', 210, t + 0.15, 0.13, 0.26, 125);
+    tone('triangle', 170, t + 0.3, 0.1, 0.2, 260); tone('sine', 120, t + 0.38, 0.24, 0.35, 72);
   }
 };
 let coinAt = null, coinStep = 0;   // coin run state (pitch climbs within a quick run)
-const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8};   // min seconds between repeats of one name
+const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8, rumble: 2};   // min seconds between repeats of one name
 
 function play(name) {
   if (!on) return;

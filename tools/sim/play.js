@@ -14,8 +14,11 @@ const MONEY = ['rentDay', 'billsFor', 'payFor', 'payDay'].every(f => typeof L[f]
 if (!MONEY) console.log('money: checks skipped (L.payDay and friends not in js/game/day.js yet)');
 const PURSE_K = ['wage', 'returns', 'clean', 'dock', 'fine', 'rent', 'heat', 'food', 'cat'], PAY_K = ['wage', 'returns', 'clean', 'dock'];
 let built = null;   // per game: 'run:day' -> purses built (L.payDay must build exactly one per run and day)
+// Skip costs (Gus): a bill skipped yesterday (same run) comes back N.skipBack times, locked; prevSkip maps each new purse to yesterday's skipped keys.
+const prevSkip = new WeakMap();
 if (MONEY) { const pd = L.payDay; L.payDay = function (S, fired) { const before = S.purse, r = pd.apply(this, arguments);
-  if (built && S.purse && S.purse !== before) { const key = S.purse.run + ':' + S.purse.day; built[key] = (built[key] || 0) + 1; if (built[key] > 1) err('payDay built twice for ' + key); }
+  if (built && S.purse && S.purse !== before) { const key = S.purse.run + ':' + S.purse.day; built[key] = (built[key] || 0) + 1; if (built[key] > 1) err('payDay built twice for ' + key);
+    prevSkip.set(S.purse, before && before.run === S.purse.run && before.day === S.purse.day - 1 ? before.rows.filter(x => x.skip).map(x => x.k) : []); }
   return r; }; }
 // Eviction (Director, 21 Dec 2026): L.evening(S) counts each purse once; N.redMax evenings in a row ending below 0 evict
 // (S.evicted, S.fired, phase 'fired'; no bad reference; the job board then starts again at cashStart with redDays 0).
@@ -49,7 +52,9 @@ function purse(S, where, fired) {
   if (!fired && N.wage && !paid.some(r => r.k === 'wage')) err(where + ' no wage on a worked day');
   if (paid.reduce((t, r) => t + r.amt, 0) < 0) err(where + ' pay below 0');
   const bill = k => (p.rows.find(r => r.k === k) || {amt:0}).amt;
-  for (const k in BILL) { const r = p.rows.find(x => x.k === k); if (!(r && r.skip) && bill(k) !== -N[BILL[k]]) err(where + ' daily bill ' + k + ' ' + JSON.stringify(p.rows)); }
+  const back = prevSkip.get(p) || [], kb = N.skipBack || 1;
+  for (const k in BILL) { const r = p.rows.find(x => x.k === k), lk = back.includes(k);
+    if (lk ? !(r && r.locked && !r.skip && r.n === kb && r.amt === -kb * N[BILL[k]]) : (r && r.locked) || (!(r && r.skip) && bill(k) !== -N[BILL[k]])) err(where + ' daily bill ' + k + (lk ? ' (put off, locked)' : '') + ' ' + JSON.stringify(p.rows)); }
   if (bill('rent') !== (S.day % N.rentEvery === 0 ? -N.billRent : 0)) err(where + ' rent on day ' + S.day);
   const fines = S.audits.filter(a => a.landed === S.day), fr = p.rows.find(r => r.k === 'fine');
   if (bill('fine') !== -fines.reduce((t, a) => t + (a.own ? N.fineOwn : N.fine), 0) || (fines.length && fr.n !== fines.length)) err(where + ' fines ' + JSON.stringify(fr) + ' vs ' + fines.length + ' landed');
@@ -147,7 +152,8 @@ function run(p, days) {
     if (S.phase === 'work') L.tick(S, 1e9);
     if (S.fired) continue;
     if (S.phase !== 'ledger') err('no ledger, phase ' + S.phase);
-    if (SKIP) for (const k in BILL) if (Math.random() < .15) { skipN++; const r = L.skipBill(S, k); if (!r || !r.skip) err('skipBill ' + k + ' failed');
+    if (SKIP) for (const k in BILL) if (Math.random() < .15) { const lr = S.purse.rows.find(x => x.k === k); if (lr && lr.locked) { const c = S.cash; if (L.skipBill(S, k) || S.cash !== c) err('skipBill skipped a locked ' + k); continue; }
+      skipN++; const r = L.skipBill(S, k); if (!r || !r.skip) err('skipBill ' + k + ' failed');
       if (Math.random() < .2) { const c = S.cash; L.skipBill(S, k); if (S.cash !== c - N[BILL[k]] || r.skip || r.amt !== -N[BILL[k]]) err('unskip ' + k); } }
     purse(S, 'ledger d' + S.day, false); refAtLedger = !!S.badRef.auditor;
     played++;

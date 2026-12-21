@@ -79,7 +79,7 @@
     rule_total: [16, 16], rule_late: [16, 16], rule_grace: [16, 16], rule_morale: [16, 16], rule_signature: [16, 16],
     ledger: [120, 150],
     ico_tick: [10, 10], ico_cross: [10, 10], ico_sticky: [10, 10], ico_clock: [10, 10], ico_drawer: [10, 10],
-    ico_wage: [10, 10], ico_star: [10, 10], ico_rent: [10, 10], ico_heat: [10, 10], ico_food: [10, 10], ico_catfood: [10, 10], ico_coin: [10, 10],
+    ico_wage: [10, 10], ico_star: [10, 10], ico_rent: [10, 10], ico_heat: [10, 10], ico_food: [10, 10], ico_catfood: [10, 10], ico_coin: [10, 10], ico_lock: [10, 10],
     box: [56, 40], box_packed: [56, 60], refcard: [64, 40], strike: [40, 6], tally: [16, 14],
     tp_tuck: [32, 32], tp_1: [32, 32], tp_2: [32, 32], tp_3: [32, 32], tp_4: [32, 32], tp_5: [32, 32], tp_6: [32, 32], tp_7: [32, 32],
     // build 12: the boss's clues on the window sill (seen above an open return), check icons, signatures, job board icons
@@ -863,6 +863,18 @@
     'ooooobbbmo',
     '....obmmmo',
     '.....oooo.'], Object.assign({ k: C.kraft, K: C.kraft3 }, icoK));
+  // small padlock (10x10): grey shackle, brass body, dark keyhole
+  art.ico_lock = p => icoG(p, [
+    '...oooo...',
+    '..ogGGgo..',
+    '..og..go..',
+    '..og..go..',
+    '.oooooooo.',
+    '.oBbbbbmo.',
+    '.obbooMmo.',
+    '.obbooMmo.',
+    '.ommmmMMo.',
+    '.oooooooo.'], Object.assign({ g: C.grey2, G: '#e8e4dc' }, icoK));
   art.ico_star = p => icoG(p, [
     '....oo....',
     '...oaSo...',

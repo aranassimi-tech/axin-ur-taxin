@@ -21,6 +21,8 @@ const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slow
  // fine (fineOwn if owned up) per letter that landed today; bills every evening (heat, food, cat food can be skipped), rent every rentEvery days (Director: daily).
  // Evicted (game over) after redMax evenings in a row ending below 0.
  cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:11, rentEvery:1, redMax:3,
+ // Skip costs (Gus): a bill skipped yesterday comes back skipBack times, locked; skipped heat = cold (par x coldPar), food = hungry, cat food = catSad (security the next morning).
+ skipBack:2, coldPar:.85, hungrySec:-3, catSadSec:-1,
  // sum ramp, the row for the latest day <= today: [from day, lines min, lines max, amount min, amount max, total max (0 = none), sum_off by up to]
  sumRamp:[[1, 2, 2, 1, 5, 10, 2], [3, 3, 3, 1, 9, 19, 3], [5, 3, 3, 10, 40, 0, 3], [6, 3, 3, 10, 60, 0, 3], [7, 3, 4, 10, 99, 0, 3], [9, 4, 4, 10, 99, 0, 3]]};
 const MOODS = ['happy', 'normal', 'grim'];
@@ -69,7 +71,7 @@ L.tricksFor = d => TRICKS.filter(t => t[2] <= d).map(t => t[0]);
 L.faultsFor = d => TRICKS.filter(t => t[2] <= d && !t[3]);
 L.trickCheck = id => (TRICKS.find(t => t[0] == id) || [])[1];
 L.sumRow = d => { const r = N.sumRamp.filter(x => x[0] <= d); return r[r.length - 1] || N.sumRamp[0]; };
-L.par = S => N.par + N.parPer * (S.checks || []).length;
+L.par = S => (N.par + N.parPer * (S.checks || []).length) * (S.cold ? N.coldPar : 1);
 L.dstr = x => x.d + ' ' + MON[x.m] + (x.y ? ' ' + x.y : '');
 L.job = S => JOBS[S.job] || JOBS.auditor;
 L.person = S => L.job(S).subject == 'person';

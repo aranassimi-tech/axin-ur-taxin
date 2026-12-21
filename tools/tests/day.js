@@ -145,6 +145,24 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await pg.click('.boxb'); await pg.waitForTimeout(500);
   want(await pg.evaluate(n => __ax.S.cash == n && !__ax.S.evicted && __ax.S.redDays == 0, NB.cashStart), 'eviction did not reset the purse');
   await pg.click('.ad:not(.locked)'); await pg.waitForTimeout(300); await pg.click('.apply'); await pg.waitForTimeout(1300); await pg.mouse.click(195, 400); await pg.waitForTimeout(500);
+  // skip costs: skip the heat tonight -> frost on the window tomorrow, par x coldPar, and tomorrow's heat comes back x2, locked
+  const toEvening = async () => { await pg.evaluate(() => { __ax.S.clock = 1019.5; }); await pg.waitForSelector('.ledger', {timeout:3000}); await pg.waitForTimeout(300); await pg.click('.ledger .go'); await pg.waitForSelector('.eve'); await pg.waitForTimeout(1300); };
+  await toEvening();
+  await pg.click('.eve .mrow[data-k="heat"]'); await pg.waitForTimeout(800);
+  await pg.click('.eve .go'); await pg.waitForTimeout(600);
+  for (let i = 0; i < 4 && (await S()).phase == 'morning'; i++) { await pg.mouse.click(195, 400); await pg.waitForTimeout(400); }
+  await pg.waitForTimeout(400); await shot('33_cold_desk');
+  const cd = await pg.evaluate(() => ({cold:__ax.S.cold, par:__ax.G.par(__ax.S), base:__ax.G.N.par + __ax.G.N.parPer * __ax.S.checks.length}));
+  console.log('cold morning', cd); want(cd.cold && Math.abs(cd.par - cd.base * NB.coldPar) < 1e-9, 'cold morning ' + JSON.stringify(cd));
+  await toEvening(); await shot('34_heat_put_off_locked');
+  const lk = await pg.evaluate(() => { const r = __ax.S.purse.rows.find(x => x.k == 'heat'), d = document.querySelector('.eve .mrow[data-k="heat"]'); return {r, lock:!!d.querySelector('.mn canvas'), txt:d.textContent, cash:__ax.S.cash}; });
+  console.log('put off heat', JSON.stringify(lk));
+  want(lk.r.locked && lk.r.n == NB.skipBack && lk.r.amt == -NB.skipBack * NB.billHeat && lk.lock, 'heat not back doubled and locked');
+  await pg.click('.eve .mrow[data-k="heat"]'); await pg.waitForTimeout(300);
+  want(await pg.evaluate(c => __ax.S.cash == c && !__ax.S.purse.rows.find(x => x.k == 'heat').skip, lk.cash), 'locked heat could be skipped');
+  await pg.click('.eve .go'); await pg.waitForTimeout(600);
+  for (let i = 0; i < 4 && (await S()).phase == 'morning'; i++) { await pg.mouse.click(195, 400); await pg.waitForTimeout(400); }
+  want(await pg.evaluate(() => !__ax.S.cold), 'cold lasted more than a day');
   // reload keeps the save
   await pg.reload(); await pg.waitForTimeout(500); await pg.click('.title .big'); await pg.waitForTimeout(400);
   console.log('reloaded', await S());
