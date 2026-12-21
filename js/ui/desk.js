@@ -62,6 +62,7 @@ cv.addEventListener('click', e => {
   if (o.id == 'biscuits') return bubble(pick(C().biscuits), 120, o.y * SC - 70);
   if (o.id == 'clipboard' || o.id == 'rulebook') return X.allChecks();
   if (o.id == 'adder' || o.id == 'lens') { sfx('tk'); return; }
+  if (o.id == 'mug') { sfx(AX.SFX && AX.SFX.names && AX.SFX.names.includes('sip') ? 'sip' : 'tk'); return; }
   if (o.id == 'plant' || o.id == 'lamp') { if (!RM()) wobAt[o.id] = performance.now(); sfx(o.id == 'plant' ? 'flip' : 'tk'); return; }
   if (X.S.phase != 'work' || ui.card) return;
   if (o.id == 'envelope') { const l = G.ownUp(X.S); G.save(X.S); if (l) X.letter(l, X.S.fired ? X.fired : null); else if (X.S.fired) X.fired(); return; }

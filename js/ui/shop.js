@@ -29,12 +29,19 @@ function soloItem(id) {
   const l = O && O.item && O.L && O.L[id]; if (!l) return null;
   const c = document.createElement('canvas'); c.width = l.w; c.height = l.h;
   try { O.item(c.getContext('2d'), id, 0, 0); } catch (e) { return null; }
-  return c;
+  return trim(c);
+}
+// cut a sprite canvas to its painted pixels, so every item fills its slot the same way
+function trim(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) { const x = (i >> 2) % c.width, y = (i >> 2) / c.width | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const t = document.createElement('canvas'); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1; t.getContext('2d').drawImage(c, -x0, -y0); return t;
 }
 function itemIco(id, px) {
   if (has('shop_' + id)) return icoFit('shop_' + id, px, px);
   const s = soloItem(id) || cutItem(id); if (!s) return X.mIco('ico_coin', px);
-  const k = Math.max(1, Math.floor(px * 2 / Math.max(s.width, s.height)) / 2), c = document.createElement('canvas');
+  const m = Math.max(s.width, s.height), k = px <= 40 ? px / m : Math.max(1, Math.floor(px * 2 / m) / 2), c = document.createElement('canvas');   // small slots (evening rows) fill exactly
   c.width = s.width; c.height = s.height; c.className = 'ic'; c.style.width = s.width * k + 'px'; c.style.height = s.height * k + 'px';
   c.getContext('2d').drawImage(s, 0, 0); return c;
 }

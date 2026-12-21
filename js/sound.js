@@ -127,10 +127,16 @@ const SOUNDS = {
     tone('sine', 1568, t, 0.06, 0.16); tone('sine', 1568 * 2.98, t, 0.03, 0.04); noise(t, 0.01, 0.07, 'highpass', 4000);
     tone('sine', NOTE(79), t + 0.07, 0.2, 0.2); tone('sine', NOTE(79) * 2.76, t + 0.07, 0.08, 0.04);
     tone('sine', NOTE(86), t + 0.15, 0.28, 0.2); tone('sine', NOTE(86) * 2.76, t + 0.15, 0.1, 0.04);
+  },
+  // mug tapped: a soft tea sip (~0.3 s). An airy slurp (bandpass noise sweeping up 600 -> 2000 Hz, gentle attack)
+  // then a tiny round "glk" swallow (sine 320 -> 190 Hz). Quiet, polite, not wet.
+  sip: t => {
+    noise(t, 0.17, 0.22, 'bandpass', 600, 2.5, 2000, 0.05);
+    tone('sine', 320, t + 0.2, 0.07, 0.25, 190); tone('triangle', 480, t + 0.2, 0.04, 0.06, 300);
   }
 };
 let coinAt = null, coinStep = 0;   // coin run state (pitch climbs within a quick run)
-const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8, rumble: 2, buy: 0.25};   // min seconds between repeats of one name
+const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8, rumble: 2, buy: 0.25, sip: 0.5};   // min seconds between repeats of one name
 
 function play(name) {
   if (!on) return;
