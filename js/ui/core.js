@@ -49,6 +49,7 @@ function noBubble() { if (ui.bubble) { ui.bubble.remove(); ui.bubble = null; } }
 function closeModal() { if (ui.modal) ui.modal.remove(); ui.modal = null; }
 function bubble(text, x, y, ms) {
   if (ui.bubble) ui.bubble.remove();
+  document.querySelectorAll('.sticky.open:not(.rp)').forEach(s => s.click());
   const b = $(esc(text), 'bubble'); b.style.left = x + 'px'; b.style.top = y + 'px'; ov.appendChild(b); ui.bubble = b;
   // at work the audit sheet covers the desk from y 216: sit on the door (x 248+), clear of the clock, calendar, lamp and plant, above the sheet
   if (X.S && X.S.phase == 'work') { b.classList.add('up'); const h = b.offsetHeight, w = b.offsetWidth; b.style.top = Math.max(52, Math.min(y, 210 - h)) + 'px'; b.style.left = Math.max(248, 384 - w) + 'px'; }

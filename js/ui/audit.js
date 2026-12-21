@@ -61,7 +61,7 @@ function openCard(from) {
     const t = a.sticky.t, short = t.split(' ').slice(0, 3).join(' ').replace(/[.,?!]+$/, '') + '...';
     const s = $(esc(short), 'sticky slap' + (a.sticky.k == 'reject' ? ' rv' : ''));
     s.addEventListener('animationend', () => s.classList.remove('slap', 'pop'));
-    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); if (b) s.innerHTML = stkHtml(t); else s.textContent = short; s.classList.remove('slap'); replay(s, 'pop'); };
+    s.onclick = e => { e.stopPropagation(); const b = s.classList.toggle('open'); if (b) noBubble(); if (b) s.innerHTML = stkHtml(t); else s.textContent = short; s.classList.remove('slap'); replay(s, 'pop'); };
     el.appendChild(s);
     setTimeout(() => { if (ui.card == el) sfx('sticky'); }, 200);
   }

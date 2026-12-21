@@ -346,7 +346,7 @@ window.AX.CONTENT = {
     'Custard creams. Take two. I insist.',
     'Biscuits! No reason. Well, Tuesday.',
     'Mind the crumbs on the returns.',
-    'The ginger ones are mine. Joking. Mostly.'
+    'Ginger ones are mine. Joking. Mostly.'
   ],
 
   // 8. References. start = the bad one; clean = one new line per clean day, the last clears it.
@@ -366,9 +366,9 @@ window.AX.CONTENT = {
                 clean: ['Stopped a goat.', 'Stopped two goats.', 'Firm with goats.'] }
   },
   refRead: [
-    'Your reference says, "{ref}" Hm.',
-    '"{ref}" Well. We all like lunch.',
-    'I see. "{ref}" Let us begin, then.'
+    '"{ref}" Hm.',
+    '"{ref}" Well.',
+    '"{ref}" I see.'
   ],
 
   // 9. Day sheet: the boss signs off. Keys match boss_smile | boss_neutral | boss_scowl.
