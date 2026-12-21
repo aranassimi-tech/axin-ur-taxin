@@ -9,7 +9,8 @@
 //         biscuit tin on it on happy days
 //   front (on the blotter, y 195..246): the open ledger, the APPROVE and RETURN stamps in their stand
 //   Build 17: every desk prop is drawn here at one scale; only things the game uses sit on the desk. Bought items
-//   (st.owned: 'adder', 'photo', 'pens', 'mug', 'phone') appear in reserved spots; their sprites are on AX.OFFICE2.sprites.
+//   (st.owned: heater, photo, cactus, adder, lens, mug) appear in reserved spots; their sprites are on AX.OFFICE2.sprites
+//   (sprites.<id>(pen) at 1x; sizes in L.<id>). When fired, they go in the cardboard box.
 // Needs js/art.js (reuses its palette, sky, walls and sprites).
 // AX.OFFICE2.draw(ctx, st) draws at 1x (caller scales by 3); AX.OFFICE2.zones(st) lists tap zones in scene px.
 // st: {tint, wall, mood: happy|normal|grim, plant, lamp, frame, time (min), day, files 0..3, out 0..3,
@@ -50,21 +51,24 @@
     intray: { x: 25, y: 106, w: 40, h: 34 },
     outtray: { x: 69, y: 104, w: 40, h: 34 },
     envelope: { x: 32, y: 140, w: 26, h: 15 },   // propped against the in-tray's front
-    clipboard: { x: 10, y: 159, w: 34, h: 26 },  // lying flat
-    book: { x: 84, y: 167, w: 36, h: 18 },       // the tax code, lying flat (decoration only, no tap zone)
-    biscuits: { x: 91, y: 148, w: 22, h: 20 },   // happy days only, standing on the tax code
+    clipboard: { x: 6, y: 159, w: 34, h: 26 },  // lying flat
+    book: { x: 89, y: 167, w: 36, h: 18 },       // the tax code, lying flat (decoration only, no tap zone)
+    biscuits: { x: 96, y: 148, w: 22, h: 20 },   // happy days only, standing on the tax code
     blotter: { x: 2, y: 195, w: 126, h: 52 },
     ledger: { x: 10, y: 204, w: 64, h: 34 },
     stand: { x: 78, y: 232, w: 34, h: 6 },
     stamps: { x: 76, y: 205, w: 36, h: 34 },
     approve: { x: 79, y: 212, w: 14, h: 22 },
     return: { x: 96, y: 212, w: 14, h: 22 },
-    // reserved spots for bought items (st.owned), empty desk until then
-    adder: { x: 50, y: 157, w: 28, h: 28 },      // calculator power-up, middle, between the clipboard and the book
-    photo: { x: 5, y: 117, w: 16, h: 21 },       // back left corner
-    pens: { x: 114, y: 112, w: 12, h: 26 },      // back right corner, under the door
+    // reserved spots for shop items (st.owned), bare desk until bought
+    heater: { x: 3, y: 118, w: 18, h: 20 },      // back left, by the in-tray (no tap zone)
+    photo: { x: 112, y: 117, w: 16, h: 21 },     // back right corner, under the door (no tap zone)
+    cactus: { x: 43, y: 165, w: 12, h: 20 },     // middle, between the clipboard and the adder (no tap zone)
+    adder: { x: 58, y: 157, w: 28, h: 28 },      // middle, between the cactus and the tax code
+    lens: { x: 96, y: 186, w: 22, h: 10 },       // lying in front of the tax code, on the blotter's edge
     mug: { x: 112, y: 213, w: 16, h: 17 },       // front right, by the stamps
-    phone: { x: 0, y: 118, w: 26, h: 22 },       // back left; shares the photo's spot, so it shows only without the photo
+    pens: { x: 114, y: 112, w: 12, h: 26 },      // (unused spot, sprite kept)
+    phone: { x: 0, y: 118, w: 26, h: 22 },       // (unused spot, sprite kept)
     box: { x: 37, y: 150, w: 56, h: 60 },
   };
 
@@ -362,9 +366,39 @@
     };
   }
 
+  // electric bar heater (18x20): cream case, dark grille with three glowing bars, a knob and a dial, two feet
+  function heater(p) {
+    p(1, 0, C.O, 16, 1); p(0, 1, C.O, 18, 17); p(1, 1, C.W0, 16, 16); p(1, 1, C.P0, 16, 1); p(15, 2, C.W2, 2, 15); p(1, 16, C.W3, 16, 1);
+    p(2, 3, C.O, 13, 10); p(3, 4, '#4a3020', 11, 8);
+    [5, 7, 9].forEach(y => { p(3, y, '#e8703a', 11, 1); p(5, y, '#ffb050', 7, 1); p(7, y, '#ffe8a0', 3, 1); });
+    p(3, 13, C.brass, 11, 1);                                                                      // brass trim
+    p(3, 14, C.O, 3, 2); p(4, 14, C.grey, 1, 1); p(10, 14, C.O, 4, 2); p(11, 14, C.R1, 2, 1);      // knob, dial
+    p(2, 18, C.O, 4, 2); p(12, 18, C.O, 4, 2); p(3, 18, C.grey2, 2, 1); p(13, 18, C.grey2, 2, 1);  // feet
+  }
+  // a small desk cactus (12x20) in a terracotta pot, two arms and a pink flower (not the sill plant)
+  function cactus(p) {
+    p(4, 2, C.O, 4, 11); p(5, 3, C.G1, 2, 10); p(5, 3, C.G0, 1, 10); p(5, 1, C.O, 2, 1);           // trunk
+    p(5, 0, '#f08ab0', 2, 1); p(5, 1, '#f08ab0', 2, 1); p(4, 0, C.O); p(7, 0, C.O);                // flower
+    p(1, 4, C.O, 3, 7); p(2, 5, C.G1, 1, 5); p(2, 9, C.G1, 3, 1); p(1, 10, C.O, 3, 1);             // left arm
+    p(8, 2, C.O, 3, 6); p(9, 3, C.G1, 1, 4); p(7, 6, C.G1, 3, 1); p(8, 7, C.O, 3, 1); p(9, 3, C.G0); // right arm
+    p(6, 5, C.P0); p(5, 8, C.P0); p(6, 11, C.P0); p(2, 6, C.P0); p(9, 4, C.P0);                    // spines
+    p(0, 12, C.O, 12, 3); p(1, 13, C.T0, 10, 1);                                                   // pot rim
+    p(1, 15, C.O, 10, 5); p(2, 15, C.T1, 8, 4); p(2, 15, C.T0, 2, 4); p(8, 15, C.T2, 1, 4);        // pot
+  }
+  // a magnifying glass lying flat (22x10): brass rim, pale glass with a glint, wooden handle to the right
+  function lens(p) {
+    const hw = [3, 5, 6, 6, 6, 6, 5, 3], cx = 6;
+    hw.forEach((h, y) => p(cx - h, y + 1, C.O, h * 2 + 1, 1)); p(cx - 2, 0, C.O, 5, 1); p(cx - 2, 9, C.O, 5, 1);
+    hw.forEach((h, y) => { if (y > 0 && y < 7) p(cx - h + 1, y + 1, C.brass, h * 2 - 1, 1); });
+    [[2, 3], [3, 4], [4, 4], [5, 4], [6, 3]].forEach(([y, h]) => p(cx - h + 1, y, '#cfe6f0', h * 2 - 1, 1));
+    p(cx - 2, 3, '#ffffff', 2, 1); p(cx - 3, 4, '#ffffff', 1, 1); p(cx + 1, 6, '#a8cce0', 3, 1);   // glint
+    p(12, 4, C.O, 3, 3); p(13, 5, C.brass, 1, 1);                                                  // ferrule
+    p(14, 4, C.O, 8, 4); p(15, 5, C.B1, 6, 2); p(15, 5, C.B0, 6, 1); p(21, 5, C.B2, 1, 2);         // handle
+  }
+
   // shop items the desk can show (st.owned: ids), each in its reserved spot in L: [shadow width, shadow dx, sprite]
-  const OWN = { adder: [24, 3, adder], photo: [13, 3, photo], pens: [11, 2, pens], mug: [12, 2, mug], phone: [24, 2, phone] };
-  const ownedIn = st => { const o = st.owned.filter(id => OWN[id]); return o.filter(id => id !== 'phone' || !o.includes('photo')); };
+  const OWN = { heater: [16, 3, heater], photo: [13, 3, photo], cactus: [10, 2, cactus], adder: [24, 3, adder], lens: [20, 2, lens], mug: [12, 2, mug] };
+  const ownedIn = st => Object.keys(OWN).filter(id => st.owned.includes(id));
 
   function draw(ctx, st0) {
     const st = norm(st0), t = st.fired ? 'fired' : st.tint, p = pen(ctx, 0, 0), D = (n, r, o) => A.draw(ctx, n, r.x, r.y, o || {});
@@ -386,6 +420,7 @@
     desk(p);
     daylight(p, t);
     if (st.fired) {
+      A.boxOwned = ownedIn(st); // the box sprite packs these (art.js box_packed reads it; desk.js redraws the box itself)
       foot(p, L.box, 50, 4); D('box_packed', L.box);
     } else {
       const at = (fn, r, ...a) => fn(pen(ctx, r.x, r.y), ...a);
@@ -434,16 +469,21 @@
     if (st.fired) { add('box', L.box); return z; }
     add('lamp', { x: L.lamp.x - 1, y: L.lamp.y - 1, w: L.lamp.w + 2, h: SILL + 1 - L.lamp.y }); add('plant', { x: L.plant.x - 1, y: L.plant.y - 1, w: L.plant.w + 2, h: SILL + 1 - L.plant.y });
     add('clipboard', L.clipboard);
-    ownedIn(st).forEach(id => { if (id === 'adder') add('adder', L.adder); if (id === 'mug') add('mug', { x: L.mug.x, y: L.mug.y - 1, w: W - L.mug.x, h: L.mug.h + 3 }); });
     add('intray', L.intray);
     if (st.envelope) add('envelope', { x: L.envelope.x - 1, y: L.envelope.y, w: L.envelope.w + 2, h: 17 });
     add('outtray', L.outtray);
     if (st.mood === 'happy') add('biscuits', { x: L.biscuits.x, y: L.biscuits.y - 1, w: L.biscuits.w + 1, h: L.biscuits.h + 1 });
+    const own = ownedIn(st);
+    if (own.includes('adder')) add('adder', L.adder);
+    if (own.includes('lens')) add('lens', { x: L.lens.x - 3, y: L.lens.y - 2, w: L.lens.w + 6, h: 16 });
+    if (own.includes('mug')) add('mug', { x: L.mug.x, y: L.mug.y - 1, w: W - L.mug.x, h: L.mug.h + 3 });
     add('ledger', L.ledger);
     add('approve', { x: L.stamps.x, y: L.stamps.y, w: L.stamps.w >> 1, h: L.stamps.h }); add('return', { x: L.stamps.x + (L.stamps.w >> 1), y: L.stamps.y, w: L.stamps.w >> 1, h: L.stamps.h });
     return z;
   }
   function zoneAt(st, x, y) { const z = zones(st); for (let i = z.length - 1; i >= 0; i--) { const r = z[i]; if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r; } return null; }
 
-  AX.OFFICE2 = { W, H, SC, DESK, L, OWNED: Object.keys(OWN), draw, zones, zoneAt, sprites: { book, files, ledger, blotter, pens, stamp, stand, adder, clipboard, phone, photo, mug, biscuits, envLean } };
+  // one shop item on its own, at 1x, top-left at (x, y): for the shop cards (size: L[id].w x L[id].h)
+  function item(ctx, id, x, y) { const o = OWN[id]; if (!o || !ctx) return; ctx.save(); ctx.imageSmoothingEnabled = false; o[2](pen(ctx, x | 0, y | 0)); ctx.restore(); }
+  AX.OFFICE2 = { W, H, SC, DESK, L, OWNED: Object.keys(OWN), item, draw, zones, zoneAt, sprites: { heater, cactus, lens, book, files, ledger, blotter, pens, stamp, stand, adder, clipboard, phone, photo, mug, biscuits, envLean } };
 })();

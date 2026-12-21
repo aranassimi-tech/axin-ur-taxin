@@ -32,6 +32,7 @@ function workTours() {
   if (X.S.phase != 'work') return;
   if (!X.S.tours.desk) return X.tour('desk');
   if (X.S.day >= 3 && !X.S.tours.recheck && X.S.done.length) return X.tour('recheck');
+  if (X.itemTours) X.itemTours();
 }
 const newChk = () => { const n = (X.S.news || []).find(x => x.k == 'check'); return n && n.id; };
 
@@ -145,15 +146,18 @@ function evening(done) {
       if (k >= 1) return fin(); if (now - lt >= 65) { lt = now; sfx('coin'); } requestAnimationFrame(f); };
     requestAnimationFrame(f);
   };
-  p.rows.forEach(r => {
+  const mk = r => {
     const d = $(`<span class="mi"></span><span class="mn">${MCNT[r.k] || r.locked ? '\u00d7' + r.n : ''}</span><span class="ma">${amtTxt(r)}</span>`, 'mrow ' + (r.amt < 0 || r.skip ? 'neg' : 'pos') + (r.skip ? ' skip' : ''));
-    d.dataset.k = r.k; d.firstChild.appendChild(mIco(MICO[r.k], 30)); mr.appendChild(d);
+    d.dataset.k = r.k; d.firstChild.appendChild(r.k == 'buy' && X.itemIco ? X.itemIco(r.id, 30) : mIco(MICO[r.k], 30)); mr.appendChild(d);
     if (r.locked) { d.classList.add('lk'); d.querySelector('.mn').appendChild(mIco('ico_lock', 22)); }   // put off yesterday: back doubled, can't skip
     // heat, food and cat food: tap to skip (or pay again); rent can't be skipped
     if (G.SKIP.includes(r.k) && !p.fired && !r.locked) { d.classList.add('tg'); d.onclick = () => { if (ui.tour || !live() || !G.skipBill(X.S, r.k)) return; d.classList.toggle('skip', !!r.skip); d.querySelector('.ma').textContent = amtTxt(r); sfx('tk'); G.save(X.S); count(shown, p.after); }; }
-  });
+    return d;
+  };
+  p.rows.forEach(mk);
   el.appendChild(b);
-  const go = btn('go', '&#8962;'); el.appendChild(go);
+  const go = btn('go', '&#8962;'), ft = $('', 'eft'), sb = X.shopBtn && X.shopBtn(p, r => { mk(r).classList.add('rin'); count(shown, p.after); });
+  if (sb) ft.appendChild(sb); ft.appendChild(go); el.appendChild(ft);
   go.onclick = () => { if (!ui.tour) done(); };
   // juice: rows write in, then the balance counts from old to new
   const rows = [...mr.children], step = Math.min(70, Math.floor(420 / Math.max(1, rows.length))), t0 = 120 + rows.length * step;

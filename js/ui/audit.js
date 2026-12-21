@@ -47,6 +47,7 @@ function openCard(from) {
   el.querySelector('.stamp.r .si').appendChild(icoFit('stamp_return', 36, 36));
   sh.querySelectorAll('.z').forEach(z => z.onclick = () => {
     if (z.classList.contains('off') || el.dataset.busy) return;
+    if (ui.aim) return lensAt(el, z);
     const was = sh.querySelector('.z.fl');
     ui.flag = ui.flag == z.dataset.c ? null : z.dataset.c; sfx('tk');
     sh.querySelectorAll('.z').forEach(x => x.classList.toggle('fl', x.dataset.c == ui.flag));
@@ -56,7 +57,7 @@ function openCard(from) {
     }
     el.querySelector('.stamp.r').classList.toggle('off', !ui.flag);
   });
-  strip(el);
+  strip(el); tapeKey(el, a); relit(el, a);
   if (a.sticky) {
     const t = a.sticky.t, short = t.split(' ').slice(0, 3).join(' ').replace(/[.,?!]+$/, '') + '...';
     const s = $(esc(short), 'sticky slap' + (a.sticky.k == 'reject' ? ' rv' : ''));
@@ -85,10 +86,54 @@ function strip(el) {
   const pk = el.querySelector('.strip'), ids = X.S.checks;
   const lit = c => el.querySelectorAll('.z,.reg .f').forEach(x => x.classList.toggle('hl', x.dataset.c == c));
   const b = (c, on) => { const k = btn('pk' + (on ? ' on' : '')); k.dataset.c = c; k.appendChild(chkIco(c, 2.8)); return k; };
-  const icons = () => { pk.classList.remove('open'); pk.innerHTML = ''; pk.onclick = null; lit(null); ids.forEach(c => { const k = b(c); k.onclick = e => { e.stopPropagation(); line(c); }; pk.appendChild(k); });
+  const icons = () => { pk.classList.remove('open'); pk.innerHTML = ''; pk.onclick = null; lit(null); aimOff(el); ids.forEach(c => { const k = b(c); k.onclick = e => { e.stopPropagation(); line(c); }; pk.appendChild(k); });
+    lensBtn(el, pk);
     const cb = btn('pk cb'); cb.appendChild(icoFit('clipboard', 26, 38)); cb.onclick = e => { e.stopPropagation(); X.allChecks(); }; pk.appendChild(cb); ui.peekOff = null; };
-  const line = c => { pk.classList.add('open'); pk.innerHTML = ''; pk.appendChild(b(c, 1)); pk.appendChild($(esc(G.checkText(X.S, c).line), 'pkl')); lit(c); sfx('flip'); pk.onclick = e => { e.stopPropagation(); icons(); }; ui.peekOff = icons; };
+  const line = c => { aimOff(el); pk.classList.add('open'); pk.innerHTML = ''; pk.appendChild(b(c, 1)); pk.appendChild($(esc(G.checkText(X.S, c).line), 'pkl')); lit(c); sfx('flip'); pk.onclick = e => { e.stopPropagation(); icons(); }; ui.peekOff = icons; };
   icons();
+}
+// ---------- desk power-ups on the card (js/game/shop.js): the lens (once a day, tap it then a zone: green fine, red fault) and the adder's tape ----------
+const owns = id => !!(G.owns && X.S && G.owns(X.S, id));
+// the item as Mira draws it on the desk (AX.OFFICE2.item, size in AX.OFFICE2.L), else her icon (ico_<id>), else a small code glyph
+const art = (id, mw, mh, fb) => { const O = AX.OFFICE2, z = O && O.item && O.L && O.L[id];
+  if (z) { const c = document.createElement('canvas'), k = Math.max(1, Math.floor(Math.min(mw / z.w, mh / z.h))); c.width = z.w; c.height = z.h; c.className = 'ic'; c.style.width = z.w * k + 'px'; c.style.height = z.h * k + 'px'; O.item(c.getContext('2d'), id, 0, 0); return c; }
+  return has('ico_' + id) ? icoFit('ico_' + id, mw, mh) : fb(); };
+const glyph = (m, col, k) => { const c = document.createElement('canvas'); c.width = m[0].length; c.height = m.length; c.className = 'ic'; c.style.width = c.width * k + 'px'; c.style.height = c.height * k + 'px';
+  const g = c.getContext('2d'); m.forEach((r, y) => [...r].forEach((ch, x) => { if (col[ch]) { g.fillStyle = col[ch]; g.fillRect(x, y, 1, 1); } })); return c; };
+const LENS = ['..####....', '.#oooo#...', '#oowooo#..', '#owoooo#..', '#oooooo#..', '#oooooo#..', '.#oooo#...', '..####h...', '.......hh.', '........hh'];
+const ADD = ['.pp.......', '.pp.......', '########..', '#gggggg#..', '#g#g#g##..', '#gggggg#..', '#g#g#rr#..', '########..'];
+const lensIco = k => art('lens', 10 * k, 10 * k, () => glyph(LENS, {'#':'#2b1d10', o:'#bfe3ea', w:'#fff', h:'#8a5a1a'}, k));
+const addIco = k => art('adder', 11 * k, 12 * k, () => glyph(ADD, {'#':'#2b1d10', g:'#e8dcc0', p:'#fff', r:'#c0392b'}, k));
+const lensOk = () => !!(G.canLens && G.canLens(X.S));
+function aimOff(el) { ui.aim = null; if (!el) return; el.classList.remove('aim'); const k = el.querySelector('.pk.lens'); if (k) k.classList.remove('on'); }
+function lensBtn(el, pk) {
+  if (!owns('lens')) return;
+  const k = btn('pk lens' + (lensOk() ? '' : ' used')); k.appendChild(lensIco(3)); pk.classList.add('tl');
+  k.onclick = e => { e.stopPropagation(); if (el.dataset.busy || !lensOk()) { replay(k, 'shake'); sfx('tk'); return; }
+    ui.aim = !ui.aim; el.classList.toggle('aim', !!ui.aim); k.classList.toggle('on', !!ui.aim); sfx('flip'); };
+  pk.insertBefore(k, pk.querySelector('.cb'));
+}
+// light the zone: 'ok' green, 'bad' red, until the stamp; S.lensHit keeps it lit when the card is put back and reopened
+function lensAt(el, z) {
+  const a = X.S.cur; aimOff(el); if (!a || !lensOk()) return;
+  const r = G.lens(X.S, z.dataset.c); if (!r) return; G.save(X.S);
+  sfx(r == 'bad' ? 'tk' : 'flip'); relit(el, a, 1);
+  const k = el.querySelector('.pk.lens'); if (k) k.classList.add('used');
+}
+function relit(el, a, fresh) {
+  const h = X.S.lensHit; if (!h || h.id != a.id) return;
+  const z = el.querySelector(`.z[data-c="${h.c}"]`); if (!z) return;
+  z.classList.add(h.r == 'bad' ? 'lbad' : 'lok'); if (fresh && !RM()) replay(z, 'lglow');
+}
+// the adder: a key on the sum zone; tap it and a paper tape prints the true total beside the written one
+function tapeKey(el, a) {
+  const z = el.querySelector('.z.sum'); if (!z || !owns('adder') || !G.tape || !isOn('sum')) return;
+  z.classList.add('adk');
+  const k = btn('akey'); k.appendChild(addIco(2)); z.appendChild(k);
+  const print = () => { const t = z.querySelector('.tot'); if (!t || t.querySelector('.tape')) return;
+    const p = $(esc(String(G.tape(X.S, a))), 'tape'); t.insertBefore(p, t.querySelector('b')); if (!RM()) replay(p, 'tprint'); };
+  k.onclick = e => { e.stopPropagation(); if (el.dataset.busy) return; sfx('tk'); if (!RM()) replay(k, 'kp'); print(); ui.tapeId = a.id; };
+  if (ui.tapeId == a.id) print();
 }
 app.addEventListener('pointerdown', e => { if (ui.peekOff && !e.target.closest('.strip')) ui.peekOff(); }, true);
 function closeCard(back) {
@@ -99,7 +144,7 @@ function closeCard(back) {
 function doStamp(st) {
   const el = ui.card; if (!el || el.dataset.busy || ui.tour) return;
   if (st == 'R' && !ui.flag) { const r = el.querySelector('.sh'); replay(r, 'shake'); sfx('tk'); return; }
-  el.dataset.busy = 1; ui.peekOff = null;
+  el.dataset.busy = 1; ui.peekOff = null; aimOff(el); ui.tapeId = null;
   const env0 = !!G.envelope(X.S);
   G.stamp(X.S, st, st == 'R' ? ui.flag : null); G.save(X.S);
   setTimeout(() => sfx(st == 'P' ? 'stamp_ok' : 'stamp_no'), 90);   // by the stamp chosen, never by right or wrong
@@ -131,5 +176,5 @@ function bell() { const k = X.S.seed + ':' + X.S.day; if (ui.bell != k) { ui.bel
 
 // open sticky text, the signature (last word, e.g. P-H.) kept on one line
 const stkHtml = t => { const i = t.lastIndexOf(' '); return esc(t.slice(0, i + 1)) + '<span class="sg">' + esc(t.slice(i + 1)) + '</span>'; };
-Object.assign(X, {stkHtml, isOn, regEl, sheetEl, openCard, closeCard, doStamp, autoNext, bell});
+Object.assign(X, {lensIco, addIco, stkHtml, isOn, regEl, sheetEl, openCard, closeCard, doStamp, autoNext, bell});
 })();

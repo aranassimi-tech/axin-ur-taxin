@@ -15,7 +15,7 @@ function handCv() {
 }
 function elRect(el) { if (!el) return null; const a = app.getBoundingClientRect(), r = el.getBoundingClientRect(), k = a.width / 390; return r.width ? {x:(r.left - a.left) / k, y:(r.top - a.top) / k, w:r.width / k, h:r.height / k} : null; }
 const CARDT = ['regcard', 'z_names', 'z_sum', 'z_faulty', 'z_new', 'reg_new', 'pass', 'reject', 'strip', 'sticky'];
-const DOMT = CARDT.concat(['ad', 'apply', 'letter', 'daysheet', 'row', 'm_returns', 'm_rent', 'm_heat', 'm_bal']);
+const DOMT = CARDT.concat(['ad', 'apply', 'letter', 'daysheet', 'row', 'm_returns', 'm_rent', 'm_heat', 'm_bal', 'shop_btn', 'shop_card']);
 function target(t) {
   if (CARDT.includes(t) && !ui.card && X.S.phase == 'work') { if (G.open(X.S)) X.openCard(); }
   const q = s => elRect(ov.querySelector(s)), c = s => ui.card && elRect(ui.card.querySelector(s));
@@ -37,6 +37,9 @@ function target(t) {
   if (t == 'row') return q('.lrow');
   if (t == 'm_returns' || t == 'm_rent' || t == 'm_heat') return q(`.eve .mrow[data-k="${t.slice(2)}"]`);
   if (t == 'm_bal') return q('.eve .mbal');
+  if (t == 'shop_btn') return q('.eve .shopb');
+  if (t == 'shop_card') { const sb = ov.querySelector('.eve .shopb'); if (!ov.querySelector('.shop') && sb) sb.open(true); return q('.shop .scard'); }
+  if (t.startsWith('own_')) return X.ownRect(t.slice(4));
   return X.sceneRect({tray:'intray'}[t] || t);
 }
 // key: where a once-only tour is remembered (the unlock tour runs once per new check)

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = process.env.GAMEROOT || path.join(__dirname, '../..');   // GAMEROOT=<dir> runs a patched copy of the game
 global.window = global;
 // same order as index.html; content.js is optional (the rules fall back to their own words)
-for (const f of ['js/content.js', 'js/game/rules.js', 'js/game/audit.js', 'js/game/people.js', 'js/game/day.js', 'js/game/save.js']) { const p = path.join(root, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); else if (f != 'js/content.js') throw new Error('missing ' + f); }
+for (const f of ['js/content.js', 'js/game/rules.js', 'js/game/audit.js', 'js/game/people.js', 'js/game/day.js', 'js/game/shop.js', 'js/game/save.js']) { const p = path.join(root, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), {filename:f}); else if (f != 'js/content.js') throw new Error('missing ' + f); }
 const L = window.AX.G, N = L.N;
 if (process.env.NO) Object.assign(N, JSON.parse(process.env.NO));
 const RUNS = +process.env.RUNS || 1000;
@@ -12,11 +12,12 @@ let errs = 0; const err = m => { if (errs++ < 20) console.log('ERR', m); };
 // Money (Gus, "Pay and bills"): checked only once js/game/day.js has the pay functions; skipped cleanly before that.
 const MONEY = ['rentDay', 'billsFor', 'payFor', 'payDay'].every(f => typeof L[f] == 'function');
 if (!MONEY) console.log('money: checks skipped (L.payDay and friends not in js/game/day.js yet)');
-const PURSE_K = ['wage', 'returns', 'clean', 'dock', 'fine', 'rent', 'heat', 'food', 'cat'], PAY_K = ['wage', 'returns', 'clean', 'dock'];
+const PURSE_K = ['wage', 'returns', 'clean', 'dock', 'fine', 'rent', 'heat', 'food', 'cat', 'buy'], PAY_K = ['wage', 'returns', 'clean', 'dock'];
 let built = null;   // per game: 'run:day' -> purses built (L.payDay must build exactly one per run and day)
 // Skip costs (Gus): a bill skipped yesterday (same run) comes back N.skipBack times, locked; prevSkip maps each new purse to yesterday's skipped keys.
 const prevSkip = new WeakMap();
 if (MONEY) { const pd = L.payDay; L.payDay = function (S, fired) { const before = S.purse, r = pd.apply(this, arguments);
+  if (SHOP && S.purse && S.purse !== before) heatAt.set(S.purse, L.owns(S, 'heater'));
   if (built && S.purse && S.purse !== before) { const key = S.purse.run + ':' + S.purse.day; built[key] = (built[key] || 0) + 1; if (built[key] > 1) err('payDay built twice for ' + key);
     prevSkip.set(S.purse, before && before.run === S.purse.run && before.day === S.purse.day - 1 ? before.rows.filter(x => x.skip).map(x => x.k) : []); }
   return r; }; }
@@ -25,6 +26,17 @@ if (MONEY) { const pd = L.payDay; L.payDay = function (S, fired) { const before 
 // The wrapper keeps its own streak and checks the game evicts exactly when it reaches redMax, never before.
 const EVICT = MONEY && typeof L.evening == 'function', SKIP = typeof L.skipBill == 'function';
 const BILL = {heat:'billHeat', food:'billFood', cat:'billCat'};
+// Shop (js/game/shop.js): the heater makes heat N.heaterBill; bought items sit in S.pending until the next morning.
+const SHOP = typeof L.buy == 'function', IDS = SHOP ? L.SHOP.map(x => x.id) : [];
+const heatAt = new WeakMap();   // purse -> heater owned when it was built (an eviction clears S.owned before the purse is checked)
+const bv = (S, k) => k === 'heat' && heatAt.get(S.purse) ? N.heaterBill : N[BILL[k]];
+let buyN = 0, lensN = 0;
+function shopChk(S, where) {
+  if (!SHOP) return;
+  const o = S.owned, pd = S.pending;
+  if (!Array.isArray(o) || !Array.isArray(pd)) return err(where + ' owned/pending not arrays');
+  const all = o.concat(pd); if (new Set(all).size !== all.length || all.some(id => !IDS.includes(id))) err(where + ' owned not unique/known ' + JSON.stringify([o, pd]));
+}
 let red = 0, evN = 0, skipN = 0;
 if (EVICT) { const ev = L.evening; L.evening = function (S) { const p = S.purse, counts = !!(p && !p.counted && p.run === S.runs && p.day === S.day);
   const exp = counts ? (p.after < 0 ? red + 1 : 0) : red, r = ev.apply(this, arguments);
@@ -45,7 +57,7 @@ function purse(S, where, fired) {
   if (!Number.isFinite(sum) || Math.abs(p.after - p.before - sum) > 1e-9) err(where + ' purse rows ' + sum + ' vs after-before ' + (p.after - p.before));
   if (p.after !== S.cash) err(where + ' purse.after ' + p.after + ' vs cash ' + S.cash);
   if (p.rows.some(r => !PURSE_K.includes(r.k) || (!r.amt && !r.skip) || !Number.isFinite(r.amt))) err(where + ' bad purse row ' + JSON.stringify(p.rows));
-  if (p.rows.some(r => r.skip && (!BILL[r.k] || r.amt !== 0 || r.cost !== -N[BILL[r.k]] || p.fired))) err(where + ' skipped bill must cost 0 ' + JSON.stringify(p.rows));
+  if (p.rows.some(r => r.skip && (!BILL[r.k] || r.amt !== 0 || r.cost !== -bv(S, r.k) * (r.n || 1) || p.fired))) err(where + ' skipped bill must cost 0 ' + JSON.stringify(p.rows));
   if (!!p.fired !== !!fired) err(where + ' purse.fired ' + p.fired + ' vs ' + fired);
   const paid = p.rows.filter(r => PAY_K.includes(r.k));
   if (fired && paid.length) err(where + ' pay on a fired day ' + JSON.stringify(paid));
@@ -54,7 +66,7 @@ function purse(S, where, fired) {
   const bill = k => (p.rows.find(r => r.k === k) || {amt:0}).amt;
   const back = prevSkip.get(p) || [], kb = N.skipBack || 1;
   for (const k in BILL) { const r = p.rows.find(x => x.k === k), lk = back.includes(k);
-    if (lk ? !(r && r.locked && !r.skip && r.n === kb && r.amt === -kb * N[BILL[k]]) : (r && r.locked) || (!(r && r.skip) && bill(k) !== -N[BILL[k]])) err(where + ' daily bill ' + k + (lk ? ' (put off, locked)' : '') + ' ' + JSON.stringify(p.rows)); }
+    if (lk ? !(r && r.locked && !r.skip && r.n === kb && r.amt === -kb * bv(S, k)) : (r && r.locked) || (!(r && r.skip) && bill(k) !== -bv(S, k))) err(where + ' daily bill ' + k + (lk ? ' (put off, locked)' : '') + ' ' + JSON.stringify(p.rows)); }
   if (bill('rent') !== (S.day % N.rentEvery === 0 ? -N.billRent : 0)) err(where + ' rent on day ' + S.day);
   const fines = S.audits.filter(a => a.landed === S.day), fr = p.rows.find(r => r.k === 'fine');
   if (bill('fine') !== -fines.reduce((t, a) => t + (a.own ? N.fineOwn : N.fine), 0) || (fines.length && fr.n !== fines.length)) err(where + ' fines ' + JSON.stringify(fr) + ' vs ' + fines.length + ' landed');
@@ -72,6 +84,7 @@ const TARGET = {careful:[0, 3], average:[15, 30], sloppy:[70, 100], bender:[60, 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function chk(S, where) {
   for (const k of ['sec', 'clock', 'day']) if (!Number.isFinite(S[k])) err(where + ' NaN ' + k);
+  shopChk(S, where);
   if (MONEY && !Number.isFinite(S.cash)) err(where + ' cash not finite ' + S.cash);
   if (S.sec < 0 || S.sec > 100) err(where + ' sec out of range ' + S.sec);
   if (S.clock < N.dayStart || S.clock > N.dayEnd) err(where + ' clock ' + S.clock);
@@ -99,6 +112,7 @@ function run(p, days) {
   let S = L.fresh(null); built = {}; red = 0; let refAtLedger = false;
   if (MONEY && S.cash !== N.cashStart) err('fresh cash ' + S.cash);
   L.hire(S, 'auditor');
+  if (SHOP && Math.random() < .05) S.owned = IDS.slice();   // 1 game in 20 has every power-up from day 1, so the lens, tape, mug, photo and cactus run in real days
   // private people: nobody comes back inside N.seenDays, across firings too (gd = days since the first hire)
   let off = 0; const seen = {}, regs = {};
   let fired = 0, evicts = 0, firstFire = 0, played = 0, cleanN = 0, left = 0, handled = 0, secs = [], taps = 0;
@@ -110,14 +124,17 @@ function run(p, days) {
       if (evicted && S.phase !== 'fired') err('evicted, phase ' + S.phase);
       if (SKIP && L.skipBill(S, 'heat')) err('skipBill worked after the evening was counted / on a fired day');
       if (evicted && worked && !!S.badRef.auditor !== refAtLedger) err('eviction changed the bad reference');
+      if (SHOP && evicted && (S.owned.length || S.pending.length)) err('evicted but still owns ' + S.owned + ' / ' + S.pending);
+      const had = SHOP ? IDS.filter(id => L.has(S, id)) : [];
       const cash = S.cash, rd = S.redDays; fired++; firstFire = firstFire || played; off += S.day; S = L.toBoard(S);
       if (MONEY && S.purse !== null) err('purse across firing');
+      if (SHOP && (S.owned.join() !== (evicted ? '' : had.join()) || S.pending.length)) err((evicted ? 'eviction kept ' : 'firing lost ') + 'items ' + had + ' -> ' + S.owned);
       if (MONEY && !evicted && S.cash !== cash) err('cash across firing ' + cash + ' -> ' + S.cash);
       if (EVICT && !evicted && S.redDays !== rd) err('redDays across firing ' + rd + ' -> ' + S.redDays);
       if (evicted && (S.cash !== N.cashStart || S.redDays !== 0 || S.evicted)) err('after eviction cash ' + S.cash + ' redDays ' + S.redDays + ' evicted ' + S.evicted);
       if (S.phase !== 'board' || (!evicted && !S.badRef.auditor)) err('board / bad reference after firing');
       const hadRef = !!S.badRef.auditor;
-      L.hire(S, 'auditor'); if (S.ref.on !== hadRef) err('ref flag ' + S.ref.on + ' vs bad reference ' + hadRef); if (S.sec !== (hadRef ? N.refStart : N.start)) err('ref start'); continue;
+      L.hire(S, 'auditor'); if (S.ref.on !== hadRef) err('ref flag ' + S.ref.on + ' vs bad reference ' + hadRef); if (S.sec !== (hadRef ? N.refStart : N.start) + (SHOP && L.owns(S, 'photo') ? N.photoSec : 0)) err('ref start ' + S.sec); continue;
     }
     L.startWork(S);
     for (let g = 0; g < 60 && S.phase === 'work'; g++) {
@@ -138,6 +155,11 @@ function run(p, days) {
       if (ff.length > 1 && S.day < N.twoDay) err('two faults too early');
       if (/Crumbsworth/.test(a.co)) err('Crumbsworth audited');
       { const ts = a.zones[2].lines.map(l => l.t); if (new Set(ts).size !== ts.length) err('ledger label twice on one return: ' + ts); }
+      if (SHOP && L.owns(S, 'adder') && L.tape(S) !== a.zones[2].lines.reduce((t, l) => t + (l.r ? -l.v : l.v), 0)) err('tape total');
+      if (SHOP && !L.owns(S, 'adder') && L.tape(S) !== null) err('tape without the adder');
+      if (SHOP) { const can = L.owns(S, 'lens') && S.lensDay !== S.day, z = pick(L.CHECKS), r = L.lens(S, z);
+        if (!!r !== can) err('lens ' + r + ' when canLens ' + can);
+        if (r) { lensN++; if (r !== (ff.includes(z) ? 'bad' : 'ok')) err('lens answer ' + r + ' for ' + z + ' ' + ff); if (S.lensDay !== S.day || L.canLens(S) || L.lens(S, z) !== null) err('lens twice a day'); } }
       let st, flag = null;
       if (a.sticky && Math.random() < p.bend) { st = a.sticky.k === 'pass' ? 'P' : 'R'; flag = st === 'R' ? pick(S.checks) : null; }
       else if (Math.random() < p.mis + p.misChk * Math.max(0, n - 2)) { if (ff.length) { st = Math.random() < .5 ? 'P' : 'R'; flag = st === 'R' ? pick(S.checks.filter(c => !ff.includes(c))) : null; if (st === 'R' && !flag) st = 'P'; } else { st = 'R'; flag = pick(S.checks); } }
@@ -154,14 +176,27 @@ function run(p, days) {
     if (S.phase !== 'ledger') err('no ledger, phase ' + S.phase);
     if (SKIP) for (const k in BILL) if (Math.random() < .15) { const lr = S.purse.rows.find(x => x.k === k); if (lr && lr.locked) { const c = S.cash; if (L.skipBill(S, k) || S.cash !== c) err('skipBill skipped a locked ' + k); continue; }
       skipN++; const r = L.skipBill(S, k); if (!r || !r.skip) err('skipBill ' + k + ' failed');
-      if (Math.random() < .2) { const c = S.cash; L.skipBill(S, k); if (S.cash !== c - N[BILL[k]] || r.skip || r.amt !== -N[BILL[k]]) err('unskip ' + k); } }
+      if (Math.random() < .2) { const c = S.cash; L.skipBill(S, k); if (S.cash !== c - bv(S, k) || r.skip || r.amt !== -bv(S, k)) err('unskip ' + k); } }
+    // buying (careful-ish rule: the next item on the shelf when cash >= price + 20 (Gus's rule), rarely right down to 0, sometimes any affordable one)
+    if (SHOP) { const nx = L.SHOP.find(x => !L.has(S, x.id)), it = nx && (Math.random() < .2 ? pick(L.SHOP) : nx);
+      if (it) { const c = S.cash, can = L.canBuy(S, it.id), ok = (S.cash >= it.price + 20 || Math.random() < .02) && L.buy(S, it.id);
+        if (can !== (!L.has(S, it.id) && c >= it.price) && !ok) err('canBuy ' + it.id + ' ' + can + ' cash ' + c);
+        if (ok) { buyN++; if (S.cash !== c - it.price || S.cash < 0 || !S.pending.includes(it.id) || L.owns(S, it.id)) err('buy ' + it.id + ' cash ' + c + ' -> ' + S.cash);
+          if (L.buy(S, it.id) || L.canBuy(S, it.id)) err('bought twice ' + it.id);
+          const sk = L.SKIP.find(k => { const r = S.purse.rows.find(x => x.k === k); return r && !r.locked && !r.skip; });
+          if (sk && Math.random() < .3) { const c2 = S.cash, r = L.skipBill(S, sk); if (!r || S.cash !== c2 - r.cost) err('skip after buy'); L.skipBill(S, sk); if (S.cash !== c2) err('unskip after buy'); } }
+        else if (S.cash !== c) err('failed buy changed cash'); } }
     purse(S, 'ledger d' + S.day, false); refAtLedger = !!S.badRef.auditor;
     played++;
     if (S.ledger.clean) cleanN++; left += S.ledger.unf; secs.push(S.sec);
+    const pend = SHOP ? S.pending.slice() : [];
     L.nextDay(S);
+    if (SHOP && !S.evicted && (S.pending.length || pend.some(id => !L.owns(S, id)))) err('bought items not on the desk next morning ' + pend);
+    if (SHOP && L.canBuy(S, IDS[0]) && S.purse && S.purse.counted) err('canBuy on a counted purse');
     const js = JSON.stringify(S); if (js.includes('NaN')) err('NaN in save');
     const S2 = JSON.parse(js); if (S2.day !== S.day) err('save roundtrip');
     if (MONEY && S2.cash !== S.cash) err('cash save roundtrip');
+    if (SHOP && (S2.owned.join() !== S.owned.join() || S2.lensDay !== S.lensDay)) err('shop save roundtrip');
     if (EVICT && (S2.redDays !== S.redDays || S2.evicted !== S.evicted)) err('redDays/evicted save roundtrip');
   }
   return {fired, evicts, firstFire, cleanN, left, played, handled, taps, sec10:secs[9], sec20:secs[19]};
@@ -220,6 +255,35 @@ L.JOBS.auditor.subject = 'person';
     const nc = JSON.parse(store.axin_save); delete nc.cash; delete nc.purse; store.axin_save = JSON.stringify(nc); const o3 = L.load(); if (!o3 || o3.cash !== N.cashStart || o3.purse !== null) err('v2 save without cash ' + (o3 && o3.cash));
     nc.cash = 'x'; store.axin_save = JSON.stringify(nc); const o4 = L.load(); if (!o4 || o4.cash !== N.cashStart) err('v2 save with bad cash ' + (o4 && o4.cash)); }
   store.axin_save = '{bad json'; if (L.load() !== null) err('bad json load'); delete global.localStorage; }
+if (SHOP) { built = null;
+  // heater: heat bill N.heaterBill (doubled when put off); mug: the clock runs N.mugSlow times slower; cactus: mood odds; photo: +N.photoSec unless catSad
+  const T = L.fresh(null); L.hire(T, 'auditor'); T.owned = ['heater'];
+  const h = L.billsFor(T).find(r => r.k === 'heat'); if (!h || h.amt !== -N.heaterBill) err('heater bill ' + JSON.stringify(h));
+  T.startWork = 0; L.startWork(T); T.owned = ['mug']; const c0 = T.clock; L.tick(T, 11000); if (Math.abs(T.clock - c0 - 11000 / N.msPerMin / N.mugSlow) > 1e-9) err('mug clock ' + (T.clock - c0));
+  T.owned = []; const c1 = T.clock; L.tick(T, 10000); if (Math.abs(T.clock - c1 - 10000 / N.msPerMin) > 1e-9) err('clock without mug');
+  for (const d of [1, 5, 9]) { T.day = d; T.owned = ['cactus']; const w = L.moodW(T), b = L.MOOD_W(d); if (w[0] !== b[0] + N.cactusMood || w[2] !== Math.max(0, b[2] - N.cactusMood) || w[1] !== b[1]) err('cactus odds ' + w); T.owned = []; if (L.moodW(T).join() !== b.join()) err('mood odds without cactus'); }
+  const ph = (own, sad) => { const U = L.fresh(null); L.hire(U, 'auditor'); U.audits = []; U.sec = 50; U.owned = own ? ['photo'] : []; U.purse = null; U.catSad = false;
+    if (sad) { L.endDay(Object.assign(U, {phase:'work'})); const r = U.purse.rows.find(x => x.k === 'cat'); L.skipBill(U, 'cat'); }
+    else { L.endDay(Object.assign(U, {phase:'work'})); }
+    const s0 = U.sec; L.nextDay(U); return U.sec - s0; };
+  { const a = ph(false, false), b = ph(true, false), c = ph(true, true), d = ph(false, true);
+    if (b - a !== N.photoSec) err('photo morning ' + a + ' vs ' + b); if (c !== d) err('photo on a catSad morning ' + c + ' vs ' + d); }
+  // lens: once a day, on an open card in work time, answers from the faults; tape: the true total
+  { const U = L.fresh(null); L.hire(U, 'auditor'); U.owned = ['lens', 'adder']; L.startWork(U); const a = L.open(U), z = a.zones[2];
+    a.faults = [{t:'sum_off', c:'sum'}]; if (L.lens(U, 'names') !== 'ok' || L.lens(U, 'sum') !== null || U.lensHit.c !== 'names' || U.lensHit.id !== a.id) err('lens names');
+    U.lensDay = 0; if (L.lens(U, 2) !== 'bad' || U.lensHit.r !== 'bad') err('lens sum by index');
+    if (L.tape(U) !== z.lines.reduce((t, l) => t + (l.r ? -l.v : l.v), 0)) err('tape');
+    U.lensDay = 0; U.cur = null; if (L.canLens(U)) err('lens without a card'); U.owned = []; U.cur = a; if (L.canLens(U) || L.tape(U) !== null) err('lens/tape not owned'); }
+  // eviction clears, old saves get defaults
+  const E = L.fresh(null); E.owned = ['mug']; E.evicted = true; if (L.fresh(E).owned.length) err('fresh after eviction kept items');
+  const F = L.fresh(null); F.owned = ['mug']; F.pending = ['heater']; if (L.fresh(F).owned.join() !== 'heater,mug') err('fresh after firing ' + L.fresh(F).owned);
+  const store = {}; global.localStorage = {getItem:k => store[k], setItem:(k, v) => store[k] = v, removeItem:k => delete store[k]};
+  const V = L.fresh(null); L.hire(V, 'auditor'); const raw = JSON.parse(JSON.stringify(V)); delete raw.owned; delete raw.pending; delete raw.lensDay; delete raw.lensHit; store.axin_save = JSON.stringify(raw);
+  const V2 = L.load(); if (!V2 || V2.owned.length || V2.pending.length || V2.lensDay !== 0) err('old save shop defaults ' + JSON.stringify(V2 && [V2.owned, V2.pending, V2.lensDay]));
+  raw.owned = ['mug', 'mug', 'rocket', 'heater']; store.axin_save = JSON.stringify(raw); const V3 = L.load(); if (!V3 || V3.owned.join() !== 'heater,mug') err('save owned cleanup ' + (V3 && V3.owned));
+  delete global.localStorage;
+  console.log('shop: ' + buyN + ' buys, ' + lensN + ' lens uses checked');
+}
 if (MONEY) console.log('money: checked' + (EVICT ? ', ' + evN + ' evictions checked' : ', eviction not in the game yet') + (SKIP ? ', ' + skipN + ' skipped bills' : ''));
 console.log('errs', errs);
 process.exit(errs ? 1 : 0);

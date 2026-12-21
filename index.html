@@ -178,7 +178,7 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 .title h1,.mark,.hired{font-family:'AxTitle',monospace;font-weight:700}
 /* evening sheet: pay and bills (js/ui/day.js evening), and the board's coin chip (js/ui/board.js) */
 .eve{width:300px}
-.eve .mr{display:flex;flex-direction:column}
+.eve .mr{display:flex;flex-direction:column;max-height:430px;overflow-y:auto}
 .mrow{display:flex;align-items:center;gap:10px;height:42px;flex:none;font-size:22px}
 .mrow .mi,.mbal .mi{width:40px;display:flex;justify-content:center}
 .mrow .mn{flex:1;color:#6a5a4a;font-size:18px}
@@ -195,6 +195,44 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 .mbal.neg .mv,.cchip.neg .cv{color:var(--red)}
 .cchip{position:absolute;right:8px;top:8px;height:44px;min-width:44px;padding:0 12px 0 7px;border-radius:8px;background:var(--paper);border:3px solid var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.3);color:var(--ink);display:flex;align-items:center;gap:6px;font-size:28px;line-height:1}
 @media (prefers-reduced-motion:reduce){.mrow.rin{animation:none}}
+/* shop (js/ui/shop.js): a grid of item cards over the evening sheet; a tapped card grows with the Buy button */
+.eft{display:flex;justify-content:flex-end;gap:10px}
+.shopb{margin-top:10px;width:64px;height:52px;border-radius:8px;border:3px solid var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;background:var(--paper)}
+.shop{position:absolute;width:340px;background:#fbf7e8;border:3px solid var(--ink);border-radius:4px;padding:12px;display:flex;flex-direction:column;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.shop.drop{animation:ldrop .2s cubic-bezier(.2,.9,.35,1.1)}
+.shop .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.scard,.szoom{position:relative;background:var(--paper);border:3px solid var(--ink);border-radius:6px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;cursor:pointer}
+.scard{height:128px}
+.scard .si{flex:1;display:flex;align-items:center;justify-content:center}
+.scard .se,.szoom .se{display:flex}
+.scard .sp,.szoom .sp{display:flex;align-items:center;gap:4px;font-size:22px;font-variant-numeric:tabular-nums}
+.scard.off{opacity:.45;filter:grayscale(1)}
+.szoom.off>*{opacity:.5;filter:grayscale(1)}
+.scard.got::after,.szoom.got::after{content:'';position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--grn) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5l2 2 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") center/16px no-repeat;border:2px solid var(--ink)}
+.szoom{position:absolute;inset:12px 12px 74px;gap:10px;justify-content:center;box-shadow:0 6px 0 rgba(0,0,0,.3);z-index:2}
+.szoom .si{display:flex;align-items:center;justify-content:center;min-height:120px}
+.szoom .sp{font-size:32px}
+.szoom.pop{animation:szp .18s ease-out}
+@keyframes szp{0%{scale:.7;opacity:.4}100%{scale:1;opacity:1}}
+.sbuy{width:120px;height:64px;border-radius:10px;background:var(--grn);border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.sbuy:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){.shop.drop,.szoom.pop{animation:none}}
+/* desk power-ups on the audit card (js/ui/audit.js): lens in the check strip, the adder's key and paper tape on the sum zone */
+.strip.tl{gap:4px}.strip.tl .pk{width:44px;height:44px}
+.pk.lens{border-style:solid;background:#e3eef0}
+.pk.lens.on{border-color:var(--ink);background:#cdeff4;box-shadow:0 0 0 3px #7fd0dc}
+.pk.lens.used{opacity:.35;filter:saturate(.3)}
+.card.aim .z:not(.off){border-style:solid;border-color:#3a8fa0;background:#eef8fa}
+.z.lok{background:#e4f6dc;box-shadow:inset 0 0 0 3px var(--grn),0 0 8px 2px rgba(60,160,70,.55)}
+.z.lbad{background:#fde0d8;box-shadow:inset 0 0 0 3px var(--red),0 0 8px 2px rgba(200,60,40,.55)}
+.z.lglow{animation:lglow .45s ease-out 2}
+@keyframes lglow{50%{filter:brightness(1.18) saturate(1.4)}}
+.z.sum .akey{position:absolute;left:0;bottom:0;width:44px;height:44px;padding:0 0 3px 3px;border:0;background:transparent;display:flex;align-items:flex-end;justify-content:flex-start;z-index:1}
+.z.sum.adk .tot span{padding-left:18px}
+.akey.kp{animation:kp .14s ease-out}@keyframes kp{50%{transform:translateY(2px)}}
+.z.sum .tape{flex:none;align-self:stretch;background:#fff;border:1px solid #b9a679;padding:0 4px;font-size:15px;font-weight:700;line-height:20px;color:#2f6a35;font-family:monospace;transform-origin:50% 100%}
+.tape.tprint{animation:tprint .3s steps(4)}@keyframes tprint{from{transform:scaleY(0)}}
+@media (prefers-reduced-motion:reduce){.z.lglow,.akey.kp,.tape.tprint{animation:none}}
 </style>
 </head>
 <body>
@@ -210,6 +248,7 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 <script src="js/game/audit.js"></script>
 <script src="js/game/people.js"></script>
 <script src="js/game/day.js"></script>
+<script src="js/game/shop.js"></script>
 <script src="js/game/save.js"></script>
 <script src="js/changes.js"></script>
 <script src="js/sound.js"></script>
@@ -219,6 +258,7 @@ h1,h2,h3{margin:0 0 8px;font-weight:700}
 <script src="js/ui/board.js"></script>
 <script src="js/ui/audit.js"></script>
 <script src="js/ui/day.js"></script>
+<script src="js/ui/shop.js"></script>
 <script src="js/ui/tours.js"></script>
 <script src="js/ui/menu.js"></script>
 <script src="js/ui/main.js"></script>

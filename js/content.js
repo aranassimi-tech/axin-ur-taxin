@@ -342,9 +342,19 @@ window.AX.CONTENT = {
     { id: 'evening', steps: [
       { target: 'm_returns', text: 'Good stamps pay. A little.' },
       { target: 'm_rent',    text: 'Rent. Every single day.' },
-        { target: 'm_heat',    text: 'Short tonight? Tap a bill to skip it.' },
+      { target: 'm_heat',    text: 'Short tonight? Tap a bill to skip it.' },
       { target: 'm_bal',     text: 'All yours. Briefly.' }
-    ] }
+    ] },
+    { id: 'shop', steps: [
+      { target: 'shop_btn',  text: 'Spare coins? Have a browse.' },
+      { target: 'shop_card', text: 'Tap one. Treat your desk.' }
+    ] },
+    { id: 'item_heater', steps: [ { target: 'own_heater', text: 'Warm toes. Smaller heat bill.' } ] },
+    { id: 'item_mug',    steps: [ { target: 'own_mug',    text: 'Sip slowly. Time does too.' } ] },
+    { id: 'item_photo',  steps: [ { target: 'own_photo',  text: 'Cat on duty. Job feels safer.' } ] },
+    { id: 'item_cactus', steps: [ { target: 'own_cactus', text: 'The boss likes it. Oddly.' } ] },
+    { id: 'item_lens',   steps: [ { target: 'own_lens',   text: 'Once a day, peek for trouble.' } ] },
+    { id: 'item_adder',  steps: [ { target: 'own_adder',  text: 'Tap the sum. It adds for you.' } ] }
   ],
 
   // Happy days only.

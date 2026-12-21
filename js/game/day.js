@@ -35,13 +35,14 @@ L.nextDay = function (S) {
   const p = S.purse && S.purse.day == S.day && S.purse.run == S.runs ? S.purse : null, sk = k => !!(p && p.rows.some(r => r.k == k && r.skip));
   S.cold = sk('heat'); S.hungry = sk('food'); S.catSad = sk('cat');   // knock-ons last one day
   S.day++; L.prunePeople(S); S.clock = N.dayStart; S.done = []; S.rechecked = false; S.ledger = null; S.cur = null; S.letters = [];
-  S.mood = MOODS[L.roll(MOOD_W(S.day))];
+  S.mood = MOODS[L.roll(L.moodW ? L.moodW(S) : MOOD_W(S.day))];   // the cactus (js/game/shop.js) tips the odds
   S.checks = L.checksFor(S.day); S.tricks = L.tricksFor(S.day);
   S.news = S.day < 2 ? [] : CHECKS.filter(c => UNLOCK[c] == S.day).map(id => ({k:'check', id})).concat(TRICKS.filter(t => t[2] == S.day).map(t => ({k:'trick', id:t[0]})));
   landing = true; try { for (const a of S.audits) if (!a.landed && a.due <= S.day) L.land(S, a, false);
     // knock-ons from last night's skipped bills, after the morning letters (hidden, like every security change)
     if (!S.fired && S.hungry) L.add(S, N.hungrySec);
     if (!S.fired && S.catSad) L.add(S, N.catSadSec);
+    if (!S.fired && !S.catSad && L.owns && L.owns(S, 'photo')) L.add(S, N.photoSec);   // the cat photo cheers you up, unless the cat went hungry
     S.clue = L.clues(S.sec);
   } finally { landing = false; }
   if (S.fired) { L.payDay(S, true); L.evening(S); }

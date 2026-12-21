@@ -23,6 +23,9 @@ const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slow
  cashStart:20, wage:10, payPer:2, payDock:5, payClean:6, fine:6, fineOwn:3, billFood:5, billCat:2, billHeat:3, billRent:11, rentEvery:1, redMax:3,
  // Skip costs (Gus): a bill skipped yesterday comes back skipBack times, locked; skipped heat = cold (par x coldPar), food = hungry, cat food = catSad (security the next morning).
  skipBack:2, coldPar:.85, hungrySec:-3, catSadSec:-1,
+ // Shop (Gus, "Shop and desk power-ups"): prices; heater = heat bill heaterBill; mug = work clock mugSlow times slower; photo = +photoSec security each morning (not after catSad);
+ // cactus = boss mood odds happy +cactusMood, grim -cactusMood; lens and adder have no numbers (once a day / always).
+ shop:{heater:15, mug:25, photo:30, cactus:40, lens:50, adder:60}, heaterBill:1, mugSlow:1.1, photoSec:1, cactusMood:5,
  // sum ramp, the row for the latest day <= today: [from day, lines min, lines max, amount min, amount max, total max (0 = none), sum_off by up to]
  sumRamp:[[1, 2, 2, 1, 5, 10, 2], [3, 3, 3, 1, 9, 19, 3], [5, 3, 3, 10, 40, 0, 3], [6, 3, 3, 10, 60, 0, 3], [7, 3, 4, 10, 99, 0, 3], [9, 4, 4, 10, 99, 0, 3]]};
 const MOODS = ['happy', 'normal', 'grim'];

@@ -120,10 +120,17 @@ const SOUNDS = {
     noise(t, 0.6, 0.18, 'lowpass', 320, 1.5, 140, 0.12);
     tone('triangle', 140, t + 0.02, 0.12, 0.3, 220); tone('triangle', 210, t + 0.15, 0.13, 0.26, 125);
     tone('triangle', 170, t + 0.3, 0.1, 0.2, 260); tone('sine', 120, t + 0.38, 0.24, 0.35, 72);
+  },
+  // shop purchase: one coin dropped on the counter (a fixed clink, no run climb) then a little shop bell,
+  // G5 rising to D6 with a soft inharmonic ring (~0.4 s). Brighter and rising, unlike 'cash' (clasp + settle).
+  buy: t => {
+    tone('sine', 1568, t, 0.06, 0.16); tone('sine', 1568 * 2.98, t, 0.03, 0.04); noise(t, 0.01, 0.07, 'highpass', 4000);
+    tone('sine', NOTE(79), t + 0.07, 0.2, 0.2); tone('sine', NOTE(79) * 2.76, t + 0.07, 0.08, 0.04);
+    tone('sine', NOTE(86), t + 0.15, 0.28, 0.2); tone('sine', NOTE(86) * 2.76, t + 0.15, 0.1, 0.04);
   }
 };
 let coinAt = null, coinStep = 0;   // coin run state (pitch climbs within a quick run)
-const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8, rumble: 2};   // min seconds between repeats of one name
+const GAP = {tk: 0.08, tick: 0.2, paper: 0.15, flip: 0.08, bell: 1, fired: 1.5, coin: 0.045, cash: 0.6, broke: 0.8, rumble: 2, buy: 0.25};   // min seconds between repeats of one name
 
 function play(name) {
   if (!on) return;

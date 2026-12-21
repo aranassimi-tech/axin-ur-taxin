@@ -18,6 +18,9 @@ L.load = function () {
     if (!L.num(S.cash)) S.cash = N.cashStart;
     if (!S.purse || typeof S.purse != 'object' || !Array.isArray(S.purse.rows)) S.purse = null;
     if (!L.num(S.redDays)) S.redDays = 0;
+    // shop (js/game/shop.js): known ids only, once each; older saves have none
+    const ids = a => Array.isArray(a) ? L.SHOP.map(x => x.id).filter(id => a.includes(id)) : [];
+    S.owned = ids(o.owned); S.pending = ids(o.pending).filter(id => !S.owned.includes(id)); if (!L.num(S.lensDay)) S.lensDay = 0; if (!S.lensHit || typeof S.lensHit != 'object') S.lensHit = null;
     if (S.phase != 'board' && (!JOBS[S.job] || !S.day)) return L.fresh(S);
     S.checks = L.checksFor(S.day); S.tricks = L.tricksFor(S.day); S.news = S.news || [];
     S.clue = S.clue || L.clues(S.sec);

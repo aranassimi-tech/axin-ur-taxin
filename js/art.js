@@ -79,7 +79,7 @@
     rule_total: [16, 16], rule_late: [16, 16], rule_grace: [16, 16], rule_morale: [16, 16], rule_signature: [16, 16],
     ledger: [120, 150],
     ico_tick: [10, 10], ico_cross: [10, 10], ico_sticky: [10, 10], ico_clock: [10, 10], ico_drawer: [10, 10],
-    ico_wage: [10, 10], ico_star: [10, 10], ico_rent: [10, 10], ico_heat: [10, 10], ico_food: [10, 10], ico_catfood: [10, 10], ico_coin: [10, 10], ico_lock: [10, 10],
+    ico_wage: [10, 10], ico_star: [10, 10], ico_rent: [10, 10], ico_heat: [10, 10], ico_food: [10, 10], ico_catfood: [10, 10], ico_coin: [10, 10], ico_lock: [10, 10], ico_shop: [10, 10], ico_cart: [10, 10], ico_heater: [10, 10], ico_mug: [10, 10], ico_photo: [10, 10], ico_cactus: [10, 10], ico_lens: [10, 10], ico_adder: [10, 10],
     box: [56, 40], box_packed: [56, 60], refcard: [64, 40], strike: [40, 6], tally: [16, 14],
     tp_tuck: [32, 32], tp_1: [32, 32], tp_2: [32, 32], tp_3: [32, 32], tp_4: [32, 32], tp_5: [32, 32], tp_6: [32, 32], tp_7: [32, 32],
     // build 12: the boss's clues on the window sill (seen above an open return), check icons, signatures, job board icons
@@ -875,6 +875,95 @@
     '.obbooMmo.',
     '.ommmmMMo.',
     '.oooooooo.'], Object.assign({ g: C.grey2, G: '#e8e4dc' }, icoK));
+  // shop (10x10, build 20): the shop front, the Buy basket, and one effect glyph per item (Gus's table)
+  art.ico_shop = p => icoG(p, [
+    'oooooooooo',
+    'oRWRWRWRWo',
+    'oRWRWRWRWo',
+    '.oooooooo.',
+    '.oPPPoDDo.',
+    '.oUuPoDDo.',
+    '.ouUPoDDo.',
+    '.oPPPoDbo.',
+    '.oPPPoDDo.',
+    'oooooooooo'], { o: C.O, R: C.R1, W: C.P0, P: C.W0, U: C.U0, u: '#cfe6f0', D: C.B1, b: C.brass });
+  art.ico_cart = p => icoG(p, [
+    '...oooo...',
+    '..o....o..',
+    '.o......o.',
+    'oooooooooo',
+    'oKkKkKkKko',
+    '.oKkKkKko.',
+    '.okKkKkKo.',
+    '..oKkKko..',
+    '..oooooo..',
+    '..........'], { o: C.O, K: C.kraft, k: C.kraft2 });
+  art.ico_heater = p => icoG(p, [          // radiator + coin: a cheaper heat bill
+    'ooooooo...',
+    'oPgPgPo...',
+    'oPgPgPo...',
+    'oPgPgPo...',
+    'oPgPoooo..',
+    'oPgobBbbo.',
+    'oooobBmbo.',
+    '.o.obbbmo.',
+    '....ommmo.',
+    '.....ooo..'], Object.assign({ P: C.P1, g: C.P3 }, icoK));
+  art.ico_mug = p => icoG(p, [             // clock +: more time
+    '.oooooo...',
+    'oPPoPPPo..',
+    'oPPoPPPo..',
+    'oPPooPPo..',
+    'oPPPPPPo..',
+    'oPPPPPPo..',
+    '.oooooo.o.',
+    '.......oNo',
+    '......oNNN',
+    '.......oNo'], { o: C.O, P: C.P0, N: C.N1 });
+  art.ico_photo = p => icoG(p, [           // perky plant: job security
+    '..oo..oo..',
+    '.oGGooGGo.',
+    '.oGgGGgGo.',
+    '..ooGgoo..',
+    '...oggo...',
+    '..oooooo..',
+    '..oTTTTo..',
+    '..oTTTUo..',
+    '...oTUo...',
+    '...oooo...'], { o: C.O, G: C.G0, g: C.G1, T: C.T1, U: C.T2 });
+  art.ico_cactus = p => icoG(p, [          // boss smile: better moods
+    '..oooooo..',
+    '.oSSSSSSo.',
+    'oSSSSSSSSo',
+    'oSoSSSSoSo',
+    'oSSSSSSSSo',
+    'obSSSSSSbo',
+    'oSoSSSSoSo',
+    '.oSooooSo.',
+    '..oooooo..',
+    '..........'], { o: C.O, S: '#f2c89a', b: C.blush });
+  art.ico_lens = p => icoG(p, [            // eye: see one fault
+    '..........',
+    '...oooo...',
+    '.ooWWWWoo.',
+    'oWWoUUoWWo',
+    'oWoUkkUoWo',
+    'oWWoUUoWWo',
+    '.ooWWWWoo.',
+    '...oooo...',
+    '..........',
+    '..........'], { o: C.O, W: C.P0, U: C.U1, k: C.ink });
+  art.ico_adder = p => icoG(p, [           // =: the true total
+    'oooooooooo',
+    'oPPPPPPPPo',
+    'oPPPPPPPPo',
+    'oPkkkkkkPo',
+    'oPPPPPPPPo',
+    'oPkkkkkkPo',
+    'oPPPPPPPPo',
+    'oPPPPPPPPo',
+    'oggggggggo',
+    'oooooooooo'], { o: C.O, P: C.P0, k: C.ink, g: C.P3 });
   art.ico_star = p => icoG(p, [
     '....oo....',
     '...oaSo...',
@@ -954,10 +1043,16 @@
     // back flaps
     boxBack(q);
     // lamp tipped over to the right, shade sticking out; plant on the left
+    // shop items the player owns ride along in the box (AX.ART.boxOwned, set by js/office2.js), tops over the rim
+    const own = o.owned || AX.ART.boxOwned || [], S2 = AX.OFFICE2 && AX.OFFICE2.sprites;
+    const put = (id, x, y) => { if (S2 && S2[id] && own.includes(id)) S2[id](at(x, y)); };
+    put('adder', 1, 6); put('photo', 19, 1); put('cactus', 32, 0);
     lamp(at(23, 6), Object.assign(LAMP.lamp_dim({}), { tilt: 1.4 }));
     art.plant_crispy(at(5, 3), {});
+    put('heater', 38, 4); put('mug', 12, 11);
     boxFront(q);
     p(26, 36, C.kraft3, 4, 1); // shadow of the lamp neck on the front
+    put('lens', 3, 18);        // the magnifier hangs over the front rim
   };
   art.refcard = (p, o) => {
     const w = o.w || 64, h = o.h || 40;

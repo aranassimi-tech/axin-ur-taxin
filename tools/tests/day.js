@@ -71,7 +71,8 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await pg.click('.go'); await pg.waitForTimeout(300);
   // evening: pay and bills; the balance counts from old to new and must add up
   want(await pg.$('.eve'), 'no evening sheet');
-  console.log('evening tour steps', await tours('12b_evening_tour_', 5));
+  console.log('evening tour steps', await tours('12b_evening_tour_', 8));
+  if (await pg.$('.shop')) { await shot('12b_shop_tour_open'); await pg.click('.shop .back'); await pg.waitForTimeout(200); }
   await pg.waitForTimeout(1000); await shot('12c_evening');
   const m = await pg.evaluate(() => { const p = __ax.S.purse; return {p, cash:__ax.S.cash, bal:document.querySelector('.eve .mbal .mv').textContent, rows:document.querySelectorAll('.eve .mrow').length}; });
   console.log('purse', JSON.stringify(m.p), 'cash', m.cash, 'shown', m.bal);
@@ -163,6 +164,29 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await pg.click('.eve .go'); await pg.waitForTimeout(600);
   for (let i = 0; i < 4 && (await S()).phase == 'morning'; i++) { await pg.mouse.click(195, 400); await pg.waitForTimeout(400); }
   want(await pg.evaluate(() => !__ax.S.cold), 'cold lasted more than a day');
+  // shop: open it from the evening, buy the heater; a bought row, the balance recounts; on the desk the next morning (item tour); heat 1 the evening after
+  await pg.evaluate(() => { __ax.S.cash = 100; });
+  await toEvening(); await tours('35_shop_tour_', 3); if (await pg.$('.shop')) await pg.click('.shop .back');
+  want(await pg.$('.eve .shopb'), 'no shop button'); await pg.click('.eve .shopb'); await pg.waitForTimeout(400); await shot('36_shop');
+  want(await pg.$$eval('.shop .scard', e => e.length) == 6, 'shop cards');
+  await pg.click('.shop .scard[data-id="heater"]'); await pg.waitForTimeout(300); await shot('37_shop_heater');
+  const c0 = await pg.evaluate(() => __ax.S.cash);
+  await pg.click('.shop .sbuy'); await pg.waitForTimeout(300);
+  want(await pg.$('.shop .scard[data-id="heater"].got'), 'heater card not ticked'); await shot('38_shop_bought');
+  await pg.click('.shop .back'); await pg.waitForTimeout(1000); await shot('39_evening_bought_row');
+  const bq = await pg.evaluate(() => ({cash:__ax.S.cash, after:__ax.S.purse.after, pend:__ax.S.pending, row:!!document.querySelector('.eve .mrow[data-k="buy"] canvas'), bal:document.querySelector('.eve .mbal .mv').textContent}));
+  console.log('bought', JSON.stringify(bq));
+  want(bq.cash == c0 - NB.shop.heater && bq.after == bq.cash && bq.row && bq.pend.includes('heater') && bq.bal.replace('\u2212', '-') == String(bq.cash), 'heater buy ' + JSON.stringify(bq));
+  await pg.click('.eve .go'); await pg.waitForTimeout(600);
+  for (let i = 0; i < 4 && (await S()).phase == 'morning'; i++) { await pg.mouse.click(195, 400); await pg.waitForTimeout(400); }
+  const it = await tourUp(2500); await shot('40_item_tour_heater');
+  want(it && await pg.evaluate(() => __ax.S.owned.includes('heater') && /heat|toes/i.test(document.querySelector('.tour .cap').textContent)), 'heater item tour');
+  await tours(null, 3); await shot('41_desk_heater');
+  await toEvening(); await shot('42_evening_heater');
+  const hr = await pg.evaluate(() => __ax.S.purse.rows.find(x => x.k == 'heat'));
+  want(hr && hr.amt == -NB.heaterBill, 'heat with heater ' + JSON.stringify(hr));
+  await pg.click('.eve .go'); await pg.waitForTimeout(600);
+  for (let i = 0; i < 4 && (await S()).phase == 'morning'; i++) { await pg.mouse.click(195, 400); await pg.waitForTimeout(400); }
   // reload keeps the save
   await pg.reload(); await pg.waitForTimeout(500); await pg.click('.title .big'); await pg.waitForTimeout(400);
   console.log('reloaded', await S());
@@ -171,6 +195,39 @@ const URL = process.env.URL || 'http://localhost:8766/';
   await pg.evaluate(() => localStorage.setItem('axin_save', JSON.stringify({v:1, day:5, sec:50, phase:'work', rules:['pets'], queue:[{kind:'expense', rows:[]}], tours:{desk:1, sticky:1}, runs:1})));
   await pg.reload(); await pg.waitForTimeout(500); await pg.click('.title .big'); await pg.waitForTimeout(400);
   want(await pg.$('.board'), 'v1 save did not land on the board'); console.log('v1 save ->', (await S()).phase);
+  // desk power-ups on the card: lens (once a day: tap it, then a zone -> green / red) and the adder's tape (true total), granted via the save
+  await tours(null, 3); if (await pg.$('.apply')) await pg.mouse.click(195, 30); await pg.waitForTimeout(300); await tours(null, 3, 600);
+  await pg.click('.ad:not(.locked)'); await pg.waitForTimeout(300); await pg.click('.apply'); await pg.waitForTimeout(1300); await pg.mouse.click(195, 400); await pg.waitForTimeout(400);
+  await tours(null, 8, 800);
+  await pg.evaluate(() => { const S = __ax.S; S.owned = ['lens', 'adder']; S.lensDay = 0; S.lensHit = null; ['desk', 'desk2', 'sticky', 'reverse', 'envelope', 'recheck'].concat(S.checks.map(c => 'unlock_' + c)).forEach(k => S.tours[k] = 1); __ax.G.save(S); });
+  await pg.reload(); await pg.waitForTimeout(500); await pg.click('.title .big'); await pg.waitForTimeout(600); await tours(null, 4, 600);
+  want(await pg.evaluate(() => __ax.S.owned.join() == 'lens,adder'), 'owned not kept by the save');
+  if (await pg.evaluate(() => !!__ax.ui.card)) { await pg.click('.grab'); await pg.waitForTimeout(400); }
+  await pg.evaluate(() => { const S = __ax.S, G = __ax.G; S.queue.unshift(G.mkAudit(S, ['sum_off'])); });
+  await tap('intray'); await cardIdle(); await tours(null, 3, 600); await cardIdle();
+  await shot('50_lens_adder_card');
+  want(await pg.$('.strip .pk.lens:not(.used)') && await pg.$('.z.sum .akey'), 'no lens or adder key on the card');
+  const sb = await pg.evaluate(() => [...document.querySelectorAll('.strip .pk, .z.sum .akey')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.right)]; }));
+  want(sb.every(r => r[0] >= 44 && r[1] >= 44 && r[2] <= 390), 'tool tap targets ' + JSON.stringify(sb));
+  await pg.click('.strip .pk.lens'); await pg.waitForTimeout(150);
+  want(await pg.$('.card.aim') && await pg.$('.pk.lens.on'), 'lens does not aim'); await shot('51_lens_aim');
+  await pg.click('.z[data-c="sum"]'); await pg.waitForTimeout(500); await shot('52_lens_red');
+  const lz = await pg.evaluate(() => ({bad:!!document.querySelector('.z.sum.lbad'), lit:document.querySelectorAll('.z.lok,.z.lbad').length, fl:!!document.querySelector('.z.fl'), used:!!document.querySelector('.pk.lens.used'), day:__ax.S.lensDay == __ax.S.day, can:__ax.G.canLens(__ax.S)}));
+  want(lz.bad && lz.lit == 1 && !lz.fl && lz.used && lz.day && !lz.can, 'lens zone ' + JSON.stringify(lz));
+  await pg.click('.strip .pk.lens'); await pg.waitForTimeout(450); await pg.click('.z[data-c="names"]'); await pg.waitForTimeout(150);
+  want(!await pg.$('.card.aim') && await pg.evaluate(() => document.querySelectorAll('.z.lok,.z.lbad').length == 1) && await pg.$('.z.names.fl'), 'lens worked twice in a day');
+  await pg.click('.z[data-c="names"]');
+  const tp = await pg.evaluate(() => { const a = __ax.S.cur, z = a.zones.find(x => x.c == 'sum'); return {truth:z.lines.reduce((t, l) => t + (l.r ? -l.v : l.v), 0), written:z.total}; });
+  await pg.click('.z.sum .akey'); await pg.waitForTimeout(400); await shot('53_adder_tape');
+  const tt = await pg.$eval('.z.sum .tot .tape', e => e.textContent).catch(() => null);
+  console.log('lens', JSON.stringify(lz), 'tape', tt, JSON.stringify(tp));
+  want(tt == String(tp.truth) && tp.truth != tp.written && !await pg.$('.z.fl'), 'tape total ' + tt + ' ' + JSON.stringify(tp));
+  await pg.click('.grab'); await pg.waitForTimeout(400); await tap('intray'); await cardIdle();
+  want(await pg.$('.z.sum.lbad') && await pg.$('.z.sum .tape'), 'lens light or tape lost on reopen');
+  await pg.click('.z[data-c="sum"]'); await pg.click('.stamp.r'); await pg.waitForTimeout(1200); await settled();
+  if (!await pg.evaluate(() => !!__ax.ui.card)) { await pg.evaluate(() => { __ax.G.open(__ax.S); __ax.openCard(); }); } await cardIdle();
+  want(await pg.$('.pk.lens.used') && !await pg.$('.z.lok,.z.lbad,.z.sum .tape'), 'next card: lens not spent or old marks kept');
+  await shot('54_lens_spent');
   console.log('checks failed', fail.length, fail);
   console.log('console errors', errs.length, errs.slice(0, 10));
   await b.close();
