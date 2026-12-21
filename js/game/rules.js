@@ -16,6 +16,9 @@ const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slow
  dayBonus:5, refuse:{happy:0, normal:-2, grim:-4}, bendNow:5, audit:-18, happyAuditMult:1, ownUp:-9,
  par:60, parPer:16, slowStep:40, recheckCost:40, dayStart:540, dayEnd:1020, msPerMin:250, badP:.45, startAudits:3, maxAudits:10, refClean:3,
  refillAt:3, refillN:3, twoP:.3, twoDay:10, revP:.3, revDay:6, newTrickW:2,
+ // build 24: a wrong total is off by at least sumOffMin (capped by the ramp's off column); sum_off is sumW times as likely as other faults;
+ // the boss signs smile at signSmile share right or more, neutral at signOk or more, else scowl.
+ sumOffMin:3, sumW:1.5, signSmile:.9, signOk:.6,
  seenDays:10, pool:400, regP:.1, regPerDay:1,
  // Pay and bills (docs/game-design.md, Gus): the purse starts at cashStart; pay = wage + payPer a good return + payClean a clean day - payDock a mistake (floored at 0);
  // fine (fineOwn if owned up) per letter that landed today; bills every evening (heat, food, cat food can be skipped), rent every rentEvery days (Director: daily).
@@ -29,7 +32,7 @@ const N = {start:70, max:100, refStart:45, refBack:9, clean:2, mistake:-12, slow
  // cactus = boss mood odds happy +cactusMood, grim -cactusMood; lens and adder have no numbers (once a day / always).
  shop:{heater:15, mug:25, photo:30, cactus:40, lens:50, adder:60}, heaterBill:1, mugSlow:1.1, photoSec:1, cactusMood:5,
  // sum ramp, the row for the latest day <= today: [from day, lines min, lines max, amount min, amount max, total max (0 = none), sum_off by up to]
- sumRamp:[[1, 2, 2, 1, 5, 10, 2], [3, 3, 3, 1, 9, 19, 3], [5, 3, 3, 10, 40, 0, 3], [6, 3, 3, 10, 60, 0, 3], [7, 3, 4, 10, 99, 0, 3], [9, 4, 4, 10, 99, 0, 3]]};
+ sumRamp:[[1, 2, 2, 1, 5, 10, 5], [3, 3, 3, 1, 9, 19, 5], [5, 3, 3, 10, 40, 0, 3], [6, 3, 3, 10, 60, 0, 3], [7, 3, 4, 10, 99, 0, 3], [9, 4, 4, 10, 99, 0, 3]]};
 const MOODS = ['happy', 'normal', 'grim'];
 const MOOD_W = d => d <= 3 ? [20, 70, 10] : d <= 7 ? [15, 55, 30] : [10, 45, 45];
 const NOTES = {happy:0, normal:1, grim:2}, EARLY_NOTES = 1, EARLY_DAYS = 3;

@@ -6,7 +6,7 @@ const N={start:70,max:100,refStart:45,refBack:9,clean:2,mistake:-12,slowPer:-1,s
  dayBonus:5,refuse:{happy:0,normal:-2,grim:-4},bendNow:5,audit:-15,happyAuditMult:1,ownUp:-9,refClean:3,refillAt:3,refillN:3,
  par:60,parPer:16,badP:.45,revP:.3,revDay:6,
  // Pay and bills (mirrors N,21 Dec 2026; not modelled here: tools/sim/phone.js runs the real money code)
- cashStart:20,wage:10,payPer:2,payDock:5,payClean:6,fine:6,fineOwn:3,billFood:5,billCat:2,billHeat:3,billRent:10,rentEvery:1,redMax:3,cashAfterEvict:0};
+ cashStart:20,wage:10,payPer:2,payDock:5,payClean:6,fine:6,fineOwn:3,billFood:5,billCat:2,billHeat:3,billRent:10,rentEvery:1,redMax:3,cashAfterEvict:0,sumOffMin:3,sumW:1.5,signSmile:.9,signOk:.6};
 const moods=d=>d<=3?[20,70,10]:d<=7?[15,55,30]:[10,45,45];
 const notes={0:0,1:1,2:2};
 const checks=d=>d>=4?5:d>=3?4:d>=2?3:2;   // names+sum day 1, signature 2, dates 3, filed 4

@@ -247,7 +247,7 @@ L.JOBS.auditor.subject = 'person';
       if (pl.length < n0 || pl.length > n1) err('sum lines d' + d + ' ' + pl.length);
       if (pl.some(l => l.v < lo || l.v > hi)) err('sum amounts d' + d + ' ' + pl.map(l => l.v));
       if (mx && pl.reduce((s, l) => s + l.v, 0) > mx) err('sum total cap d' + d);
-      if (f.length && (Math.abs(z.total - real) < 1 || Math.abs(z.total - real) > off)) err('sum_off step d' + d + ' ' + (z.total - real));
+      if (f.length && (Math.abs(z.total - real) < Math.min(N.sumOffMin || 1, off) || Math.abs(z.total - real) > off)) err('sum_off step d' + d + ' ' + (z.total - real));
       if (z.lines.some(l => l.r) && d < L.TRICKS.find(t => t[0] === 'sum_refund')[2]) err('refund too early d' + d); } } }
 // two faults: flagging either one is enough
 { const a = L.mkAudit(S, ['sum_off', 'sig_blank']); if (L.judge(a, 'R', 'sum') !== 'ok' || L.judge(a, 'R', 'signature') !== 'ok' || L.judge(a, 'R', 'names') !== 'bad') err('two faults judge'); }

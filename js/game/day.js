@@ -128,7 +128,9 @@ L.endDay = function (S) {
   const clean = !mis && !bend;
   let d = Math.max(N.unfinishedCap, left.length * N.unfinished), refPay = 0;
   if (clean) { d += N.dayBonus; if (S.ref.on) { refPay = Math.min(N.refBack, S.ref.debt); d += refPay; S.ref.debt -= refPay; S.ref.clean++; if (S.ref.clean >= N.refClean || S.ref.debt <= 0) { S.ref.on = false; S.ref.cleared = true; delete S.badRef[L.job(S).prof]; } } }
-  S.ledger = {rows, clean, mis, bend, unf:left.length, sign:clean ? 'smile' : mis ? 'scowl' : 'neutral'};
+  // the boss signs by the share right (ok, refuse, bend count as right, like the pay); no returns at all: neutral
+  const good = rows.filter(r => r.out == 'ok' || r.out == 'refuse' || r.out == 'bend').length, sh = good + mis ? good / (good + mis) : -1;
+  S.ledger = {rows, clean, mis, bend, unf:left.length, sign:sh < 0 ? 'neutral' : sh >= N.signSmile ? 'smile' : sh >= N.signOk ? 'neutral' : 'scowl'};
   S.phase = 'ledger';
   L.add(S, d);
   S.clue = L.clues(S.sec);

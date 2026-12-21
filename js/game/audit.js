@@ -60,7 +60,7 @@ L.mkAudit = function (S, faults, co) {
   const refund = F.sum == 'sum_refund' || (tr.includes('sum_refund') && Math.random() < .35);
   if (refund) { const pos = lines.reduce((s, l) => s + l.v, 0), v = big ? rint(5, Math.min(40, pos - 5)) : rint(1, Math.min(6, pos - 2)); lines.splice(rint(1, n), 0, {t:pick(c.ledger.refunds), v, r:1}); }
   let tot = lines.reduce((s, l) => s + (l.r ? -l.v : l.v), 0);
-  if (F.sum == 'sum_off') { const o = rint(1, off); tot += tot - o >= 1 && Math.random() < .5 ? -o : o; }
+  if (F.sum == 'sum_off') { const o = rint(Math.min(N.sumOffMin, off), off); tot += tot - o >= 1 && Math.random() < .5 ? -o : o; }
   if (F.sum == 'sum_refund') tot = lines.reduce((s, l) => s + l.v, 0);
   const sz = {c:'sum', lines, total:tot};
   // filed: the form for the size or category, and the received stamp
@@ -79,7 +79,7 @@ L.mkAudit = function (S, faults, co) {
 };
 // Pick today's fault(s) for a faulty audit: any unlocked fault, the ones new today weigh more; two faults from twoDay.
 L.pickFaults = function (S) {
-  const fs = L.faultsFor(S.day), w = fs.map(t => t[2] == S.day && S.day > 1 ? N.newTrickW : 1);
+  const fs = L.faultsFor(S.day), w = fs.map(t => (t[2] == S.day && S.day > 1 ? N.newTrickW : 1) * (t[0] == 'sum_off' ? N.sumW : 1));
   const f1 = fs[L.roll(w)], out = [f1[0]];
   if (S.day >= N.twoDay && Math.random() < N.twoP) { const o = fs.filter(t => t[1] != f1[1]); if (o.length) out.push(pick(o)[0]); }
   return out;
