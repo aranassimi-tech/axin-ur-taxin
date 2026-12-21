@@ -29,7 +29,7 @@ function board() {
 }
 function adView(j) {
   if (ui.modal) closeModal();
-  const el = $(`<i class="pin"></i><div class="ai"></div><h2>${esc(j.title)}</h2><div class="firm">${esc(j.firm)}</div><p>${esc(j.blurb || '')}</p>`, 'ad big');
+  const el = $(`<i class="pin"></i><div class="ai"></div><h2>${esc(j.title)}</h2><div class="firm">${esc(j.firm)}</div><p>${esc(j.blurb || '')}</p>`, 'ad adbig');
   el.querySelector('.ai').appendChild(profIco(j.id, 72));
   const ap = btn('big apply', esc(U().apply || 'Apply')); el.appendChild(ap);
   ap.onclick = e => {

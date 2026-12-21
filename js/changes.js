@@ -2,6 +2,9 @@
 // pushed), newest first. Start each line with Added, Fixed, Changed or Removed. Keep lines short.
 window.AX = window.AX || {};
 window.AX.CHANGES = [
+  { b: 14, d: '2026-12-21', items: [
+    'Fixed: the job ad shows as a full card again instead of a yellow bar'
+  ] },
   { b: 13, d: '2026-12-21', items: [
     'Changed: circling a mistake draws a red ring like a pen stroke',
     'Changed: the HIRED stamp slams down with a splash of ink'
